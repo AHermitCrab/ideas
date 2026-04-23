@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>全国城市随机转盘</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      color: #222;
+      overflow-x: hidden;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 24px;
+      color: #222;
+      -webkit-text-fill-color: #222;
+      text-shadow: none;
+      letter-spacing: 4px;
+    }
+
+    /* 搜索区 */
+    .search-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 30px;
+      width: 100%;
+      max-width: 1100px;
+    }
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    .city-count {
+      color: #aaa;
+      font-size: 0.75rem;
+      margin-top: 8px;
+    }
+
+    /* 主体左右布局 */
+    .main-content {
+      display: flex;
+      gap: 60px;
+      align-items: flex-start;
+      width: 100%;
+      max-width: 1100px;
+    }
+
+    /* 左侧：转盘 */
+    .wheel-container {
+      position: relative;
+      flex-shrink: 0;
+      width: 480px;
+      height: 480px;
+    }
+
+    canvas#wheel {
+      position: relative;
+      z-index: 2;
+      border-radius: 50%;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.15);
+    }
+
+    /* 指针 */
+    .pointer {
+      position: absolute;
+      top: -24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: 0;
+      height: 0;
+      border-left: 20px solid transparent;
+      border-right: 20px solid transparent;
+      border-top: 56px solid #FB8C00;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
+    }
+    .pointer::after {
+      content: '';
+      position: absolute;
+      top: -60px;
+      left: -10px;
+      width: 20px;
+      height: 20px;
+      background: #FB8C00;
+      border-radius: 50%;
+    }
+
+    /* 中心按钮 */
+    .center-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #e53935, #b71c1c);
+      border: 4px solid #fff;
+      cursor: pointer;
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(229,57,53,0.4);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .center-btn:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+      box-shadow: 0 6px 24px rgba(229,57,53,0.6);
+    }
+    .center-btn:active {
+      transform: translate(-50%, -50%) scale(0.96);
+    }
+    .center-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 搜索框 */
+    .search-bar {
+      display: flex;
+      gap: 10px;
+    }
+    .search-bar input {
+      padding: 8px 16px;
+      border-radius: 20px;
+      border: 1px solid #ccc;
+      background: #f5f5f5;
+      color: #222;
+      font-size: 0.9rem;
+      outline: none;
+      width: 180px;
+    }
+    .search-bar input::placeholder { color: #aaa; }
+    .search-bar button {
+      padding: 8px 18px;
+      border-radius: 20px;
+      border: 1px solid #ccc;
+      background: #eee;
+      color: #333;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    /* 右侧：结果和信息 */
+    .right-panel {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* 结果展示 */
+    .result-box {
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      border-radius: 16px;
+      padding: 24px 32px;
+      text-align: center;
+    }
+    .result-label {
+      color: #888;
+      font-size: 0.8rem;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+    .result-city {
+      font-size: 2.8rem;
+      font-weight: bold;
+      color: #222;
+      min-height: 56px;
+      letter-spacing: 4px;
+      transition: all 0.3s;
+    }
+    .result-province {
+      font-size: 0.85rem;
+      color: #888;
+      margin-top: 6px;
+      letter-spacing: 2px;
+    }
+
+    /* 城市信息卡片 */
+    .info-card {
+      background: #f9f9f9;
+      border: 1px solid #e0e0e0;
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: none;
+    }
+    .info-card.visible { display: block; }
+    .info-card-header {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    .info-card-title {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #222;
+    }
+    .info-card-province {
+      font-size: 0.78rem;
+      color: #999;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .info-item {
+      background: #fff;
+      border: 1px solid #eee;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .info-item-label {
+      font-size: 0.7rem;
+      color: #aaa;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .info-item-value {
+      font-size: 0.82rem;
+      color: #333;
+      line-height: 1.5;
+    }
+    .info-item.full { grid-column: 1 / -1; }
+
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    .pop { animation: pop 0.4s ease; }
+
+    /* 烟花 */
+    .firework {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+    }
+    .spark {
+      position: absolute;
+      border-radius: 50%;
+      animation: spark-out 1s ease-out forwards;
+    }
+    @keyframes spark-out {
+      from { opacity: 1; transform: translate(0,0) scale(1); }
+      to { opacity: 0; transform: var(--tx) scale(0.2); }
+    }
+  </style>
+</head>
+<body>
+
+<h1>🎡 全国城市随机转盘</h1>
+
+<div class="search-section">
+  <div class="search-bar">
+    <input type="text" id="filterInput" placeholder="筛选省份或城市..." oninput="filterCities()">
+    <button onclick="resetFilter()">全部</button>
+  </div>
+  <div class="city-count" id="cityCount"></div>
+</div>
+
+<div class="main-content">
+  <div class="wheel-container">
+    <canvas id="wheel" width="480" height="480"></canvas>
+    <div class="pointer"></div>
+    <button class="center-btn" id="spinBtn" onclick="spin()">转</button>
+  </div>
+
+  <div class="right-panel">
+    <div class="result-box">
+      <div class="result-label">✨ 目的地</div>
+      <div class="result-city" id="resultCity">点击转盘</div>
+      <div class="result-province" id="resultProvince">等待命运的安排...</div>
+    </div>
+
+    <div class="info-card" id="infoCard">
+      <div class="info-card-header">
+        <span class="info-card-title" id="infoTitle">—</span>
+        <span class="info-card-province" id="infoProvince">—</span>
+      </div>
+      <div class="info-grid" id="infoGrid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== 数据：全中国地级市 =====================
+const ALL_CITIES = [
+  // 北京
+  {city:"北京",province:"北京市"},
+  // 天津
+  {city:"天津",province:"天津市"},
+  // 河北
+  {city:"石家庄",province:"河北省"},{city:"唐山",province:"河北省"},
+  {city:"秦皇岛",province:"河北省"},{city:"邯郸",province:"河北省"},
+  {city:"邢台",province:"河北省"},{city:"保定",province:"河北省"},
+  {city:"张家口",province:"河北省"},{city:"承德",province:"河北省"},
+  {city:"沧州",province:"河北省"},{city:"廊坊",province:"河北省"},
+  {city:"衡水",province:"河北省"},
+  // 山西
+  {city:"太原",province:"山西省"},{city:"大同",province:"山西省"},
+  {city:"阳泉",province:"山西省"},{city:"长治",province:"山西省"},
+  {city:"晋城",province:"山西省"},{city:"朔州",province:"山西省"},
+  {city:"晋中",province:"山西省"},{city:"运城",province:"山西省"},
+  {city:"忻州",province:"山西省"},{city:"临汾",province:"山西省"},
+  {city:"吕梁",province:"山西省"},
+  // 内蒙古
+  {city:"呼和浩特",province:"内蒙古自治区"},{city:"包头",province:"内蒙古自治区"},
+  {city:"乌海",province:"内蒙古自治区"},{city:"赤峰",province:"内蒙古自治区"},
+  {city:"通辽",province:"内蒙古自治区"},{city:"鄂尔多斯",province:"内蒙古自治区"},
+  {city:"呼伦贝尔",province:"内蒙古自治区"},{city:"巴彦淖尔",province:"内蒙古自治区"},
+  {city:"乌兰察布",province:"内蒙古自治区"},{city:"兴安盟",province:"内蒙古自治区"},
+  {city:"锡林郭勒盟",province:"内蒙古自治区"},{city:"阿拉善盟",province:"内蒙古自治区"},
+  // 辽宁
+  {city:"沈阳",province:"辽宁省"},{city:"大连",province:"辽宁省"},
+  {city:"鞍山",province:"辽宁省"},{city:"抚顺",province:"辽宁省"},
+  {city:"本溪",province:"辽宁省"},{city:"丹东",province:"辽宁省"},
+  {city:"锦州",province:"辽宁省"},{city:"营口",province:"辽宁省"},
+  {city:"阜新",province:"辽宁省"},{city:"辽阳",province:"辽宁省"},
+  {city:"盘锦",province:"辽宁省"},{city:"铁岭",province:"辽宁省"},
+  {city:"朝阳",province:"辽宁省"},{city:"葫芦岛",province:"辽宁省"},
+  // 吉林
+  {city:"长春",province:"吉林省"},{city:"吉林",province:"吉林省"},
+  {city:"四平",province:"吉林省"},{city:"辽源",province:"吉林省"},
+  {city:"通化",province:"吉林省"},{city:"白山",province:"吉林省"},
+  {city:"松原",province:"吉林省"},{city:"白城",province:"吉林省"},
+  {city:"延边",province:"吉林省"},
+  // 黑龙江
+  {city:"哈尔滨",province:"黑龙江省"},{city:"齐齐哈尔",province:"黑龙江省"},
+  {city:"鸡西",province:"黑龙江省"},{city:"鹤岗",province:"黑龙江省"},
+  {city:"双鸭山",province:"黑龙江省"},{city:"大庆",province:"黑龙江省"},
+  {city:"伊春",province:"黑龙江省"},{city:"佳木斯",province:"黑龙江省"},
+  {city:"七台河",province:"黑龙江省"},{city:"牡丹江",province:"黑龙江省"},
+  {city:"黑河",province:"黑龙江省"},{city:"绥化",province:"黑龙江省"},
+  {city:"大兴安岭",province:"黑龙江省"},
+  // 上海
+  {city:"上海",province:"上海市"},
+  // 江苏
+  {city:"南京",province:"江苏省"},{city:"无锡",province:"江苏省"},
+  {city:"徐州",province:"江苏省"},{city:"常州",province:"江苏省"},
+  {city:"苏州",province:"江苏省"},{city:"南通",province:"江苏省"},
+  {city:"连云港",province:"江苏省"},{city:"淮安",province:"江苏省"},
+  {city:"盐城",province:"江苏省"},{city:"扬州",province:"江苏省"},
+  {city:"镇江",province:"江苏省"},{city:"泰州",province:"江苏省"},
+  {city:"宿迁",province:"江苏省"},
+  // 浙江
+  {city:"杭州",province:"浙江省"},{city:"宁波",province:"浙江省"},
+  {city:"温州",province:"浙江省"},{city:"嘉兴",province:"浙江省"},
+  {city:"湖州",province:"浙江省"},{city:"绍兴",province:"浙江省"},
+  {city:"金华",province:"浙江省"},{city:"衢州",province:"浙江省"},
+  {city:"舟山",province:"浙江省"},{city:"台州",province:"浙江省"},
+  {city:"丽水",province:"浙江省"},
+  // 安徽
+  {city:"合肥",province:"安徽省"},{city:"芜湖",province:"安徽省"},
+  {city:"蚌埠",province:"安徽省"},{city:"淮南",province:"安徽省"},
+  {city:"马鞍山",province:"安徽省"},{city:"淮北",province:"安徽省"},
+  {city:"铜陵",province:"安徽省"},{city:"安庆",province:"安徽省"},
+  {city:"黄山",province:"安徽省"},{city:"滁州",province:"安徽省"},
+  {city:"阜阳",province:"安徽省"},{city:"宿州",province:"安徽省"},
+  {city:"六安",province:"安徽省"},{city:"亳州",province:"安徽省"},
+  {city:"池州",province:"安徽省"},{city:"宣城",province:"安徽省"},
+  // 福建
+  {city:"福州",province:"福建省"},{city:"厦门",province:"福建省"},
+  {city:"莆田",province:"福建省"},{city:"三明",province:"福建省"},
+  {city:"泉州",province:"福建省"},{city:"漳州",province:"福建省"},
+  {city:"南平",province:"福建省"},{city:"龙岩",province:"福建省"},
+  {city:"宁德",province:"福建省"},
+  // 江西
+  {city:"南昌",province:"江西省"},{city:"景德镇",province:"江西省"},
+  {city:"萍乡",province:"江西省"},{city:"九江",province:"江西省"},
+  {city:"新余",province:"江西省"},{city:"鹰潭",province:"江西省"},
+  {city:"赣州",province:"江西省"},{city:"吉安",province:"江西省"},
+  {city:"宜春",province:"江西省"},{city:"抚州",province:"江西省"},
+  {city:"上饶",province:"江西省"},
+  // 山东
+  {city:"济南",province:"山东省"},{city:"青岛",province:"山东省"},
+  {city:"淄博",province:"山东省"},{city:"枣庄",province:"山东省"},
+  {city:"东营",province:"山东省"},{city:"烟台",province:"山东省"},
+  {city:"潍坊",province:"山东省"},{city:"济宁",province:"山东省"},
+  {city:"泰安",province:"山东省"},{city:"威海",province:"山东省"},
+  {city:"日照",province:"山东省"},{city:"临沂",province:"山东省"},
+  {city:"德州",province:"山东省"},{city:"聊城",province:"山东省"},
+  {city:"滨州",province:"山东省"},{city:"菏泽",province:"山东省"},
+  // 河南
+  {city:"郑州",province:"河南省"},{city:"开封",province:"河南省"},
+  {city:"洛阳",province:"河南省"},{city:"平顶山",province:"河南省"},
+  {city:"安阳",province:"河南省"},{city:"鹤壁",province:"河南省"},
+  {city:"新乡",province:"河南省"},{city:"焦作",province:"河南省"},
+  {city:"濮阳",province:"河南省"},{city:"许昌",province:"河南省"},
+  {city:"漯河",province:"河南省"},{city:"三门峡",province:"河南省"},
+  {city:"南阳",province:"河南省"},{city:"商丘",province:"河南省"},
+  {city:"信阳",province:"河南省"},{city:"周口",province:"河南省"},
+  {city:"驻马店",province:"河南省"},{city:"济源",province:"河南省"},
+  // 湖北
+  {city:"武汉",province:"湖北省"},{city:"黄石",province:"湖北省"},
+  {city:"十堰",province:"湖北省"},{city:"宜昌",province:"湖北省"},
+  {city:"襄阳",province:"湖北省"},{city:"鄂州",province:"湖北省"},
+  {city:"荆门",province:"湖北省"},{city:"孝感",province:"湖北省"},
+  {city:"荆州",province:"湖北省"},{city:"黄冈",province:"湖北省"},
+  {city:"咸宁",province:"湖北省"},{city:"随州",province:"湖北省"},
+  {city:"恩施",province:"湖北省"},{city:"仙桃",province:"湖北省"},
+  {city:"潜江",province:"湖北省"},{city:"天门",province:"湖北省"},
+  // 湖南
+  {city:"长沙",province:"湖南省"},{city:"株洲",province:"湖南省"},
+  {city:"湘潭",province:"湖南省"},{city:"衡阳",province:"湖南省"},
+  {city:"邵阳",province:"湖南省"},{city:"岳阳",province:"湖南省"},
+  {city:"常德",province:"湖南省"},{city:"张家界",province:"湖南省"},
+  {city:"益阳",province:"湖南省"},{city:"郴州",province:"湖南省"},
+  {city:"永州",province:"湖南省"},{city:"怀化",province:"湖南省"},
+  {city:"娄底",province:"湖南省"},{city:"湘西",province:"湖南省"},
+  // 广东
+  {city:"广州",province:"广东省"},{city:"深圳",province:"广东省"},
+  {city:"珠海",province:"广东省"},{city:"汕头",province:"广东省"},
+  {city:"佛山",province:"广东省"},{city:"韶关",province:"广东省"},
+  {city:"湛江",province:"广东省"},{city:"肇庆",province:"广东省"},
+  {city:"江门",province:"广东省"},{city:"茂名",province:"广东省"},
+  {city:"惠州",province:"广东省"},{city:"梅州",province:"广东省"},
+  {city:"汕尾",province:"广东省"},{city:"河源",province:"广东省"},
+  {city:"阳江",province:"广东省"},{city:"清远",province:"广东省"},
+  {city:"东莞",province:"广东省"},{city:"中山",province:"广东省"},
+  {city:"潮州",province:"广东省"},{city:"揭阳",province:"广东省"},
+  {city:"云浮",province:"广东省"},
+  // 广西
+  {city:"南宁",province:"广西壮族自治区"},{city:"柳州",province:"广西壮族自治区"},
+  {city:"桂林",province:"广西壮族自治区"},{city:"梧州",province:"广西壮族自治区"},
+  {city:"北海",province:"广西壮族自治区"},{city:"防城港",province:"广西壮族自治区"},
+  {city:"钦州",province:"广西壮族自治区"},{city:"贵港",province:"广西壮族自治区"},
+  {city:"玉林",province:"广西壮族自治区"},{city:"百色",province:"广西壮族自治区"},
+  {city:"贺州",province:"广西壮族自治区"},{city:"河池",province:"广西壮族自治区"},
+  {city:"来宾",province:"广西壮族自治区"},{city:"崇左",province:"广西壮族自治区"},
+  // 海南
+  {city:"海口",province:"海南省"},{city:"三亚",province:"海南省"},
+  {city:"三沙",province:"海南省"},{city:"儋州",province:"海南省"},
+  // 重庆
+  {city:"重庆",province:"重庆市"},
+  // 四川
+  {city:"成都",province:"四川省"},{city:"自贡",province:"四川省"},
+  {city:"攀枝花",province:"四川省"},{city:"泸州",province:"四川省"},
+  {city:"德阳",province:"四川省"},{city:"绵阳",province:"四川省"},
+  {city:"广元",province:"四川省"},{city:"遂宁",province:"四川省"},
+  {city:"内江",province:"四川省"},{city:"乐山",province:"四川省"},
+  {city:"南充",province:"四川省"},{city:"眉山",province:"四川省"},
+  {city:"宜宾",province:"四川省"},{city:"广安",province:"四川省"},
+  {city:"达州",province:"四川省"},{city:"雅安",province:"四川省"},
+  {city:"巴中",province:"四川省"},{city:"资阳",province:"四川省"},
+  {city:"阿坝",province:"四川省"},{city:"甘孜",province:"四川省"},
+  {city:"凉山",province:"四川省"},
+  // 贵州
+  {city:"贵阳",province:"贵州省"},{city:"六盘水",province:"贵州省"},
+  {city:"遵义",province:"贵州省"},{city:"安顺",province:"贵州省"},
+  {city:"毕节",province:"贵州省"},{city:"铜仁",province:"贵州省"},
+  {city:"黔西南",province:"贵州省"},{city:"黔东南",province:"贵州省"},
+  {city:"黔南",province:"贵州省"},
+  // 云南
+  {city:"昆明",province:"云南省"},{city:"曲靖",province:"云南省"},
+  {city:"玉溪",province:"云南省"},{city:"保山",province:"云南省"},
+  {city:"昭通",province:"云南省"},{city:"丽江",province:"云南省"},
+  {city:"普洱",province:"云南省"},{city:"临沧",province:"云南省"},
+  {city:"楚雄",province:"云南省"},{city:"红河",province:"云南省"},
+  {city:"文山",province:"云南省"},{city:"西双版纳",province:"云南省"},
+  {city:"大理",province:"云南省"},{city:"德宏",province:"云南省"},
+  {city:"怒江",province:"云南省"},{city:"迪庆",province:"云南省"},
+  // 西藏
+  {city:"拉萨",province:"西藏自治区"},{city:"日喀则",province:"西藏自治区"},
+  {city:"昌都",province:"西藏自治区"},{city:"林芝",province:"西藏自治区"},
+  {city:"山南",province:"西藏自治区"},{city:"那曲",province:"西藏自治区"},
+  {city:"阿里",province:"西藏自治区"},
+  // 陕西
+  {city:"西安",province:"陕西省"},{city:"铜川",province:"陕西省"},
+  {city:"宝鸡",province:"陕西省"},{city:"咸阳",province:"陕西省"},
+  {city:"渭南",province:"陕西省"},{city:"延安",province:"陕西省"},
+  {city:"汉中",province:"陕西省"},{city:"榆林",province:"陕西省"},
+  {city:"安康",province:"陕西省"},{city:"商洛",province:"陕西省"},
+  // 甘肃
+  {city:"兰州",province:"甘肃省"},{city:"嘉峪关",province:"甘肃省"},
+  {city:"金昌",province:"甘肃省"},{city:"白银",province:"甘肃省"},
+  {city:"天水",province:"甘肃省"},{city:"武威",province:"甘肃省"},
+  {city:"张掖",province:"甘肃省"},{city:"平凉",province:"甘肃省"},
+  {city:"酒泉",province:"甘肃省"},{city:"庆阳",province:"甘肃省"},
+  {city:"定西",province:"甘肃省"},{city:"陇南",province:"甘肃省"},
+  {city:"临夏",province:"甘肃省"},{city:"甘南",province:"甘肃省"},
+  // 青海
+  {city:"西宁",province:"青海省"},{city:"海东",province:"青海省"},
+  {city:"海北",province:"青海省"},{city:"黄南",province:"青海省"},
+  {city:"海南",province:"青海省"},{city:"果洛",province:"青海省"},
+  {city:"玉树",province:"青海省"},{city:"海西",province:"青海省"},
+  // 宁夏
+  {city:"银川",province:"宁夏回族自治区"},{city:"石嘴山",province:"宁夏回族自治区"},
+  {city:"吴忠",province:"宁夏回族自治区"},{city:"固原",province:"宁夏回族自治区"},
+  {city:"中卫",province:"宁夏回族自治区"},
+  // 新疆
+  {city:"乌鲁木齐",province:"新疆维吾尔自治区"},{city:"克拉玛依",province:"新疆维吾尔自治区"},
+  {city:"吐鲁番",province:"新疆维吾尔自治区"},{city:"哈密",province:"新疆维吾尔自治区"},
+  {city:"昌吉",province:"新疆维吾尔自治区"},{city:"博尔塔拉",province:"新疆维吾尔自治区"},
+  {city:"巴音郭楞",province:"新疆维吾尔自治区"},{city:"阿克苏",province:"新疆维吾尔自治区"},
+  {city:"克孜勒苏",province:"新疆维吾尔自治区"},{city:"喀什",province:"新疆维吾尔自治区"},
+  {city:"和田",province:"新疆维吾尔自治区"},{city:"伊犁",province:"新疆维吾尔自治区"},
+  {city:"塔城",province:"新疆维吾尔自治区"},{city:"阿勒泰",province:"新疆维吾尔自治区"},
+  {city:"石河子",province:"新疆维吾尔自治区"},{city:"阿拉尔",province:"新疆维吾尔自治区"},
+  {city:"图木舒克",province:"新疆维吾尔自治区"},{city:"五家渠",province:"新疆维吾尔自治区"},
+  {city:"北屯",province:"新疆维吾尔自治区"},{city:"铁门关",province:"新疆维吾尔自治区"},
+  {city:"双河",province:"新疆维吾尔自治区"},{city:"可克达拉",province:"新疆维吾尔自治区"},
+  {city:"昆玉",province:"新疆维吾尔自治区"},
+  // 香港、澳门、台湾（bonus）
+  {city:"香港",province:"香港特别行政区"},
+  {city:"澳门",province:"澳门特别行政区"},
+  {city:"台北",province:"台湾省"},{city:"高雄",province:"台湾省"},
+  {city:"台中",province:"台湾省"},{city:"台南",province:"台湾省"},
+];
+
+// ===================== 城市详细信息库 =====================
+// 包含：地理位置、人文特色、历史概况、自然景观、代表美食
+const CITY_INFO = {
+  // 华北
+  "北京": { geography:"位于华北平原北部，背靠燕山，东南临渤海", culture:"首都，全国政治、文化、国际交往中心", history:"明清两代帝都，世界文化遗产之城", scenery:"故宫、长城、颐和园、天坛", food:"北京烤鸭、铜锅涮肉、炸酱面、豆汁" },
+  "天津": { geography:"海河五大支流汇合处，渤海湾西岸", culture:"北方曲艺之乡，相声、快板发源地", history:"近代通商口岸，九国租界", scenery:"五大道、意式风情区、古文化街", food:"狗不理包子、耳朵眼炸糕、麻花" },
+  "石家庄": { geography:"河北省省会，太行山东麓", culture:"华北重要商埠，铁路枢纽城市", history:"因火车而兴，新中国从这里走来", scenery:"正定古城、赵州桥、西柏坡", food:"缸炉烧饼、金凤扒鸡" },
+  "唐山": { geography:"冀东平原，渤海湾畔", culture:"评剧发源地，北方瓷都", history:"中国近代工业摇篮，1976年大地震遗址", scenery:"清东陵、月坨岛、李大钊故居", food:"棋子烧饼、万里香烧鸡、酥糖" },
+  "秦皇岛": { geography:"渤海北岸，长城东端入海处", culture:"海滨度假胜地，夏都", history:"秦始皇东巡驻跸之地", scenery:"山海关、老龙头、北戴河", food:"海鲜水饺、铁板蟹、海杂鱼" },
+  "邯郸": { geography:"河北省南端，晋冀鲁豫四省交界", culture:"赵国都城，成语典故之乡", history:"三千年未改名的古城", scenery:"丛台、赵王城遗址、娲皇宫", food:"二毛烧鸡、郭八火烧、一篓油水饺" },
+  "保定": { geography:"华北平原腹地，白洋淀畔", culture:"京畿重镇，戏曲之乡", history:"清朝直隶总督府驻地", scenery:"白洋淀、直隶总督署、清西陵", food:"驴肉火烧、白运章包子、春不老" },
+  "张家口": { geography:"坝上高原与华北平原过渡地带", culture:"张库大道起点，草原游牧文化交汇", history:"北方丝绸之路重要节点", scenery:"大境门、草原天路、崇礼滑雪", food:"莜面窝窝、手把羊肉、口蘑" },
+  "承德": { geography:"燕山深处，滦河之畔", culture:"清代第二政治中心", history:"康乾盛世营建的夏都", scenery:"避暑山庄、外八庙、木兰围场", food:"改刀肉、南沙饼、碗坨" },
+  "沧州": { geography:"渤海湾西岸，运河之城", culture:"武术之乡，杂技之乡", history:"武术和杂技的重要发源地", scenery:"吴桥杂技大世界、铁狮子", food:"火锅鸡、驴肉香肠、金丝小枣" },
+  "廊坊": { geography:"京津之间，华北平原北部", culture:"新兴园林城市", history:"因近代铁路兴起", scenery:"自然公园、胜芳古镇", food:"香河肉饼、大城驴肉" },
+  "衡水": { geography:"河北东南部，衡水湖畔", culture:"衡水老白干产地", history:"河北省最年轻的地级市", scenery:"衡水湖、闾里古镇", food:"衡水老白干、鞋底烧饼" },
+  "太原": { geography:"太原盆地北部，汾河两岸", culture:"九朝古都，龙城", history:"晋阳古城，李唐王朝发迹地", scenery:"晋祠、双塔寺、蒙山大佛", food:"刀削面、头脑、剔尖" },
+  "大同": { geography:"晋北黄土高原，大同盆地", culture:"北魏都城，佛教艺术宝库", history:"北魏平城，云冈石窟所在地", scenery:"云冈石窟、恒山悬空寺、华严寺", food:"刀削面、浑源凉粉、兔头" },
+  "阳泉": { geography:"山西东大门，太行山西麓", culture:"百团大战主战场", history:"煤炭资源型城市", scenery:"娘子关、藏山风景区", food:"平定过油肉、抿曲" },
+  "长治": { geography:"上党盆地，太行山腹地", culture:"上党古文化核心区", history:"八路军太行根据地", scenery:"太行山大峡谷、上党门、老顶山", food:"长治豆腐、潞酒" },
+  "晋城": { geography:"晋豫交界，沁水煤田腹地", culture:"围棋发源地（棋子山）", history:"古建瑰宝众多", scenery:"皇城相府、王莽岭、珏山", food:"晋城烧猪头、阳城烧肝" },
+  "朔州": { geography:"晋北桑干河上游，黄土高原", culture:"塞上文化交融带", history:"马邑古城所在地", scenery:"应县木塔、右玉杀虎口、崇福寺", food:"怀仁羊杂、油果子、右玉沙棘" },
+  "晋中": { geography:"太原盆地，汾河中游", culture:"晋商故里，晋商文化核心", history:"明清金融中心，票号发源地", scenery:"平遥古城、乔家大院、王家大院", food:"平遥牛肉、太谷饼、灌肠" },
+  "运城": { geography:"晋南黄河三角州，关公故里", culture:"关公文化发源地", history:"舜帝建都，嫘祖养蚕", scenery:"解州关帝庙、永济鹳雀楼、普救寺", food:"闻喜煮饼、运城大盘鸡、羊肉泡" },
+  "忻州": { geography:"山西中北部，五台山脚下", culture:"佛教圣地，旅游名城", history:"雁门关古战场", scenery:"五台山、雁门关、芦芽山", food:"砍三刀、定襄蒸肉、五台蘑菇" },
+  "临汾": { geography:"汾河下游，黄土高原", culture:"中华民族重要发祥地", history:"尧都平阳，丁村人遗址", scenery:"壶口瀑布、大槐树、尧庙", food:"牛肉丸子面、霍州年馍、擦格斗" },
+  "吕梁": { geography:"山西中西部，黄河东岸", culture:"革命老区，汾酒故乡", history:"红军东征主战场", scenery:"庞泉沟、黄河碛口、北武当山", food:"柳林碗托、汾酒、兴县冒汤" },
+  "呼和浩特": { geography:"内蒙古中南部，蒙古高原南缘", culture:"草原乳都，昭君出塞地", history:"塞外青城，召城文化", scenery:"大召寺、昭君博物院、希拉穆仁草原", food:"手把羊肉、烤羊腿、蒙古奶茶" },
+  "包头": { geography:"内蒙古中部，黄河之滨", culture:"草原钢城，稀土之都", history:"蒙汉融合的移民城市", scenery:"五当召、赛汗塔拉城中草原", food:"涮羊肉、烤全羊、风干肉" },
+  "乌海": { geography:"内蒙古西南部，黄河上游", culture:"沙漠绿洲城市", history:"因煤而兴的工业城市", scenery:"金沙湾沙漠、甘德尔山、成吉思汗雕像", food:"黄河鲤、蒙古族奶茶" },
+  "赤峰": { geography:"内蒙古东南部，西辽河上游", culture:"红山文化发源地", history:"红山文化命名地，契丹辽国腹地", scenery:"乌兰布统草原、阿斯哈图石林、克什克腾", food:"对夹、赤峰对夹、敖汉拨面" },
+  "通辽": { geography:"内蒙古东部，西辽河冲积平原", culture:"蒙古族文化核心区", history:"科尔沁草原中心，清代哲里木盟", scenery:"大青沟、科尔沁草原、库伦沙漠", food:"蒙古馅饼、手把肉、奶茶" },
+  "鄂尔多斯": { geography:"内蒙古西南部，黄河几字弯", culture:"成吉思汗陵所在地", history:"一代天骄长眠地，羊绒之都", scenery:"成吉思汗陵、响沙湾、鄂尔多斯草原", food:"阿尔巴斯羊肉、沙葱包子、酥油茶" },
+  "呼伦贝尔": { geography:"内蒙古东北部，大兴安岭西麓", culture:"世界四大草原之一", history:"蒙古族发源地之一", scenery:"呼伦贝尔大草原、满洲里国门、额尔古纳湿地", food:"手把肉、锅茶、列巴" },
+  "巴彦淖尔": { geography:"内蒙古西部，河套平原", culture:"塞上江南，黄河灌溉区", history:"阴山岩画分布区", scenery:"乌梁素海、纳林湖、阴山岩画", food:"河套硬四盘、酿皮、蒙古族奶酪" },
+  "乌兰察布": { geography:"内蒙古中部，蒙古高原南缘", culture:"草原避暑之都", history:"北魏都城盛乐所在", scenery:"辉腾锡勒草原、乌兰哈达火山、格根塔拉", food:"蒙古族奶茶、手把肉、莜面" },
+  "沈阳": { geography:"辽河平原中部，浑河北岸", culture:"清朝发祥地，共和国工业长子", history:"后金都城盛京，新中国工业摇篮", scenery:"沈阳故宫、张学良旧居、九一八历史博物馆", food:"老边饺子、马家烧麦、西塔大冷面" },
+  "大连": { geography:"辽东半岛南端，黄渤海之滨", culture:"浪漫之都，北方明珠", history:"俄日殖民遗留的洋气之城", scenery:"金石滩、老虎滩、星海广场、棒棰岛", food:"海鲜焖子、铁板鱿鱼、海肠捞饭" },
+  "鞍山": { geography:"辽东半岛腹地，鞍山山脉", culture:"玉都，钢都", history:"因铁矿和玉石得名", scenery:"千山风景区、玉佛苑、汤岗子温泉", food:"台安炖鹅、南果梨、岫岩羊汤" },
+  "抚顺": { geography:"辽宁东部，浑河上游", culture:"满族故里，旗袍起源地", history:"清朝努尔哈赤崛起之地", scenery:"赫图阿拉城、抚顺煤矿博物馆、红河谷", food:"满族火锅、酸汤子、粘火勺" },
+  "本溪": { geography:"辽东山地，太子河上游", culture:"枫叶之都", history:"东北抗联重要活动区", scenery:"本溪水洞、关门山、老秃顶子红叶", food:"本溪小市羊汤、桓仁冰酒" },
+  "丹东": { geography:"辽宁省东南部，黄海北岸", culture:"中国最大边境城市，抗美援朝起点", history:"抗美援朝出征地，中朝边境", scenery:"鸭绿江断桥、凤凰山、大鹿岛", food:"黄蚬子、丹东焖子、海鲜" },
+  "锦州": { geography:"辽西走廊，渤海锦州湾", culture:"辽西文化中心", history:"辽沈战役主战场", scenery:"笔架山、辽沈战役纪念馆、北镇古城", food:"锦州烧烤、干酱肉、北镇猪蹄" },
+  "营口": { geography:"辽东湾北岸，辽河入海口", culture:"百年港城，温泉之城", history:"东北最早开埠的港口", scenery:"鲅鱼圈海滨、月亮湖、望儿山", food:"鲅鱼炖肉、营口大酱、海鲜" },
+  "阜新": { geography:"辽西低山丘陵区", culture:"玛瑙之都", history:"契丹民族重要活动区", scenery:"海棠山、瑞应寺、阜新玛瑙城", food:"蒙族馅饼、拨面、化石戈小米" },
+  "辽阳": { geography:"辽东低山丘陵和辽河平原过渡带", culture:"东北历史最悠久的城市之一", history:"东北亚走廊要冲，燕州城遗址", scenery:"白塔、广佑寺、东京城遗址", food:"塔糖、老世泰糕点、辽阳大酱" },
+  "盘锦": { geography:"辽河三角洲，渤海辽东湾", culture:"湿地之都，蟹田文化", history:"石油和湿地共存的新兴城市", scenery:"红海滩国家风景廊道、辽河油田", food:"盘锦河蟹、碱蓬菜饺子、香螺" },
+  "铁岭": { geography:"辽宁北部，辽河上游", culture:"小品之乡，曲艺重镇", history:"清代柳条边要冲", scenery:"莲花湿地、银冈书院、冰砬山", food:"铁岭火勺、朝鲜族冷面、牛肉锅" },
+  "朝阳": { geography:"辽西大凌河流域", culture:"鸽子洞古人类遗址", history:"三燕古都，化石之城", scenery:"牛河梁遗址、凤凰山、朝阳鸟化石国家地质公园", food:"碗砣、凌源豆腐皮、烧鸡" },
+  "葫芦岛": { geography:"辽西走廊东端，渤海西岸", culture:"关外第一市", history:"辽沈战役重要战场", scenery:"兴城古城、龙湾海滨、菊花岛", food:"虹螺岘干豆腐、绥中炖鱼、海鲜" },
+  "长春": { geography:"东北腹地，松辽平原中部", culture:"汽车城，电影城，森林城", history:"伪满洲国首都", scenery:"伪满皇宫、长影世纪城、净月潭", food:"锅包肉、雪衣豆沙、朝鲜冷面" },
+  "吉林": { geography:"吉林省中东部，松花江畔", culture:"雾凇之城，满族发祥地之一", history:"吉林满语意为沿江之地", scenery:"雾凇岛、松花湖、北山公园", food:"乌拉满族火锅、吉林冷面、黏豆包" },
+  "四平": { geography:"吉林省西南部，松辽平原中部", culture:"英雄城，玉米之乡", history:"四战四平，解放战争重要战场", scenery:"四平战役纪念馆、叶赫古城、伊通火山群", food:"李连贵熏肉大饼、粘豆包" },
+  "辽源": { geography:"吉林省西南部，东辽河上游", culture:"中国琵琶之乡", history:"因东辽河发源地得名", scenery:"扎兰芬围、矿工墓、寒葱顶", food:"辽源蘑菇、酸菜汆白肉" },
+  "通化": { geography:"吉林省南部，长白山腹地", culture:"葡萄酒城，医药城", history:"高句丽文化核心区", scenery:"长白山、五女峰、白鸡峰森林公园", food:"通化葡萄酒、人参炖鸡、朝鲜族狗肉" },
+  "白山": { geography:"吉林省东南部长白山地区", culture:"长白山门户", history:"人参、矿泉水的故乡", scenery:"长白山天池、长白望天鹅、临江鸭绿江", food:"人参炖鸡、林蛙、朝鲜族泡菜" },
+  "松原": { geography:"吉林省中西部，松嫩平原", culture:"草原生态城市", history:"前郭尔罗斯王府驻地", scenery:"查干湖、乾安泥林、哈达山", food:"查干湖全鱼宴、蒙古族手把肉" },
+  "白城": { geography:"吉林省西北部，科尔沁草原东缘", culture:"湿地生态示范区", history:"东北抗联活动区", scenery:"向海自然保护区、莫莫格湿地、嫩江湾", food:"白城燕麦、蒙古族奶茶、草原风干肉" },
+  "延边": { geography:"吉林省东部，中朝俄三国交界", culture:"中国朝鲜族聚居地", history:"东北亚几何中心", scenery:"长白山、图们江、防川一眼望三国", food:"朝鲜族冷面、泡菜、狗肉、米酒" },
+  "哈尔滨": { geography:"黑龙江省南部，松花江畔", culture:"东方莫斯科，东方巴黎", history:"中东铁路兴起，殖民与俄式风情", scenery:"中央大街、圣索菲亚教堂、冰雪大世界、太阳岛", food:"锅包肉、红肠、马迭尔冰棍、饺子" },
+  "齐齐哈尔": { geography:"黑龙江省西部，嫩江中游", culture:"鹤城，丹顶鹤故乡", history:"达斡尔族聚居地", scenery:"扎龙自然保护区、明月岛、大乘寺", food:"烤肉、杀猪菜、齐市烧饼" },
+  "鸡西": { geography:"黑龙江省东南部，穆棱河流域", culture:"石墨之都，煤炭之城", history:"东北抗联重要活动区", scenery:"兴凯湖、乌苏里江、麒麟山", food:"冷面、刀削面、鸡西大冷面" },
+  "鹤岗": { geography:"黑龙江省东北部，小兴安岭东麓", culture:"煤城，石墨产地", history:"东北抗联根据地之一", scenery:"龙江三峡、名山岛、鹤北原始森林", food:"鹤岗炖菜、黑龙江鱼宴" },
+  "双鸭山": { geography:"黑龙江省东北部，乌苏里江畔", culture:"农业资源丰富", history:"北大荒开发核心区", scenery:"七星峰、安邦河湿地、雁窝岛", food:"双鸭山蘑菇、饶河东北黑蜂产品" },
+  "大庆": { geography:"黑龙江省西部，松嫩平原", culture:"石油之城，绿色之都", history:"因油而生，中国第一大油田", scenery:"连环湖温泉、铁人纪念馆、油田风光", food:"坑烤、大庆奶粉、东北菜" },
+  "伊春": { geography:"黑龙江省东北部，小兴安岭腹地", culture:"红松故乡，林都", history:"林业开发城市", scenery:"五营国家森林公园、汤旺河石林、茅兰沟", food:"伊春蓝莓、森林猪、蘑菇炖山鸡" },
+  "佳木斯": { geography:"黑龙江省东北部，松花江、黑龙江汇合处", culture:"三江平原农业区", history:"赫哲族聚居地，东北最早日出城市", scenery:"三江自然保护区、街津口赫哲渔村、大亮子河", food:"江鱼、赫哲族杀生鱼、佳木斯烧烤" },
+  "七台河": { geography:"黑龙江省东部，完达山西麓", culture:"冠军之乡，短道速滑冠军摇篮", history:"新兴煤炭工业城市", scenery:"石龙山、桃山湖、勃利红星森林公园", food:"七台河炖菜、特色烧烤" },
+  "牡丹江": { geography:"黑龙江省东南部，牡丹江流域", culture:"雪乡所在地", history:"渤海国古都，上京龙泉府", scenery:"雪乡、镜泊湖、绥芬河口岸", food:"镜泊湖鱼宴、朝鲜族冷面、烤冷面" },
+  "黑河": { geography:"黑龙江省东北部，黑龙江畔", culture:"中俄双子城，北疆重镇", history:"瑷珲条约签订地", scenery:"五大连池火山、瑷珲古城、中俄边境", food:"俄式西餐、五大连池矿泉鱼、黑河冷水鱼" },
+  "绥化": { geography:"黑龙江省中部，松嫩平原", culture:"农业大市，玉米主产区", history:"北大荒核心区", scenery:"兰西景区、望奎卫星庙、绥棱林区", food:"绥化粘玉米、海伦大豆、东北炖菜" },
+  "大兴安岭": { geography:"黑龙江省西北部，大兴安岭山脉北段", culture:"中国最北端的地区", history:"鄂伦春族聚居地", scenery:"漠河北极村、呼中原始森林、大兴安岭杜鹃", food:"山珍（蘑菇、木耳、蓝莓）、驯鹿肉" },
+  "上海": { geography:"长江入海口，东海之滨", culture:"中国最大工商业城市，海派文化", history:"近代开埠，租界文化", scenery:"外滩、豫园、田子坊、陆家嘴", food:"生煎、小笼包、红烧肉、葱油拌面" },
+  "南京": { geography:"江苏省西南部，长江下游南岸", culture:"六朝古都，十朝都会", history:"中华文明重要发祥地", scenery:"中山陵、明孝陵、夫子庙、秦淮河", food:"盐水鸭、鸭血粉丝汤、小笼包、秦淮八绝" },
+  "无锡": { geography:"江苏省南部，太湖之滨", culture:"太湖明珠，乡镇企业发源地", history:"泰伯奔吴之地", scenery:"太湖鼋头渚、灵山胜境、惠山古镇", food:"太湖三白、无锡排骨、小笼馒头、油面筋" },
+  "徐州": { geography:"江苏省北部，黄淮平原", culture:"五省通衢，汉文化发源地", history:"刘邦故里，西楚霸王项羽都城", scenery:"云龙湖、汉文化景区、龟山汉墓", food:"地锅鸡、羊方藏鱼、烙馍卷馓子" },
+  "常州": { geography:"江苏省南部，长江三角洲", culture:"常州三杰（革命先烈）", history:"中吴要辅，江南名城", scenery:"中华恐龙园、天宁寺、南山竹海、环球港", food:"常州麻糕、砂锅鱼头、银丝面" },
+  "苏州": { geography:"江苏省东南部，太湖东岸", culture:"人间天堂，园林之城", history:"吴文化中心，状元之乡", scenery:"拙政园、虎丘、周庄、同里", food:"松鼠鳜鱼、阳澄湖大闸蟹、苏式汤面、桂花糕" },
+  "南通": { geography:"江苏省东南部，长江入海北岸", culture:"建筑之乡，体育之乡", history:"张謇故里，中国近代第一城", scenery:"濠河风景区、狼山、南通博物苑", food:"长江四鲜、文蛤、海门山羊肉、董糖" },
+  "连云港": { geography:"江苏省东北部，黄海之滨", culture:"亚欧大陆桥东桥头堡", history:"秦代方士徐福东渡出发地", scenery:"花果山、连岛海滨、海上云台山", food:"海鲜、赣榆煎饼、灌云豆丹、花果山凤鹅" },
+  "淮安": { geography:"江苏省北部，淮河下游", culture:"淮扬菜发源地，周恩来故乡", history:"漕运中枢，南船北马交汇之地", scenery:"周恩来故里、明祖陵、河下古镇", food:"软兜长鱼、平桥豆腐、盱眙龙虾、文楼汤包" },
+  "盐城": { geography:"江苏省中东部，黄海之滨", culture:"湿地之都，丹顶鹤栖息地", history:"新四军重建军部所在地", scenery:"盐城丹顶鹤保护区、大丰麋鹿园、中华麋鹿园", food:"盐城八大碗、东台鱼汤面、伍佑醉螺" },
+  "扬州": { geography:"江苏省中部，长江与大运河交汇", culture:"淮左名都，烟花三月", history:"扬州八怪，鉴真东渡", scenery:"瘦西湖、大明寺、何园、个园", food:"扬州炒饭、大煮干丝、狮子头、文思豆腐羹" },
+  "镇江": { geography:"江苏省西南部，长江南岸", culture:"天下第一江山", history:"甘露寺刘备招亲，白娘子水漫金山", scenery:"金山寺、西津渡、北固山、焦山", food:"锅盖面、香醋、蟹黄汤包、镇江酱菜" },
+  "泰州": { geography:"江苏省中部，长江北岸", culture:"海军诞生地，水利文化", history:"京剧《打金枝》故事发生地", scenery:"溱湖湿地、凤城河、梅兰芳公园", food:"泰州干丝、黄桥烧饼、靖江蟹黄汤包" },
+  "宿迁": { geography:"江苏省北部，骆马湖畔", culture:"项王故里，白酒之乡", history:"项羽出生地，洋河酒产地", scenery:"项王故里、骆马湖、三台山森林公园", food:"泗阳膘鸡、洪泽湖大闸蟹、洋河酒" },
+  "杭州": { geography:"浙江省北部，钱塘江下游", culture:"人间天堂，丝绸之府，茶都", history:"南宋都城临安，京杭大运河终点", scenery:"西湖、灵隐寺、宋城、千岛湖", food:"东坡肉、龙井虾仁、叫化鸡、片儿川" },
+  "宁波": { geography:"浙江省东北部，东海之滨", culture:"港通天下，藏书之城", history:"海上丝绸之路起点之一", scenery:"天一阁、老外滩、普陀山、象山石浦", food:"宁波汤团、红膏梭子蟹、溪口千层饼" },
+  "温州": { geography:"浙江省东南部，瓯江入海口", culture:"东方犹太人，民营经济发源地", history:"瓯越文化，南宋永嘉学派", scenery:"雁荡山、楠溪江、江心屿", food:"温州鱼丸、糯米饭、鸭舌、灯盏糕" },
+  "嘉兴": { geography:"浙江省东北部，太湖流域", culture:"鱼米之乡，丝绸之府", history:"中共一大召开地", scenery:"南湖、红船、乌镇、西塘", food:"粽子、文虎酱鸭、宏达烧卖、南湖菱" },
+  "湖州": { geography:"浙江省北部，太湖南岸", culture:"湖笔之乡，院士之乡", history:"太湖文明重要发源地", scenery:"南浔古镇、莫干山、太湖图影湿地", food:"湖州馄饨、千张包、双渎雪藕" },
+  "绍兴": { geography:"浙江省中北部，曹娥江流域", culture:"名士之乡，书法之乡，黄酒之都", history:"越国古都，鲁迅故里", scenery:"鲁迅故里、兰亭、沈园、柯岩", food:"绍兴黄酒、臭豆腐、茴香豆、梅干菜焖肉" },
+  "金华": { geography:"浙江省中部，金华江流域", culture:"火腿之乡，小商品之都", history:"黄大仙故里，江南小邹鲁", scenery:"双龙洞、横店影视城、诸葛八卦村", food:"金华火腿、酥饼、煲仔饭、浦江一根面" },
+  "衢州": { geography:"浙江省西部，钱塘江上游", culture:"南孔圣地，围棋发源地", history:"烂柯山传说，围棋仙人王质观棋处", scenery:"江郎山、孔氏南宗家庙、根宫佛国", food:"三头一掌（兔头、鸭头、鱼头、鸭掌）、开化气糕" },
+  "舟山": { geography:"浙江省东北部，海岛群岛", culture:"中国最大群岛，渔都", history:"东海渔业中心，佛教圣地", scenery:"普陀山、朱家尖、东极岛、嵊泗列岛", food:"海鲜大餐、舟山带鱼、嵊泗贻贝" },
+  "台州": { geography:"浙江省中部沿海，灵江流域", culture:"和合文化发源地", history:"天台山文化圈", scenery:"天台山、国清寺、神仙居、石梁飞瀑", food:"食饼筒、仙居杨梅、临海糟羹、三门青蟹" },
+  "丽水": { geography:"浙江省西南部，瓯江上游", culture:"摄影之乡，生态之城", history:"畲族聚居地，瓯江文化", scenery:"丽水古堰画乡、云和梯田、缙云仙都、青田石门洞", food:"缙云烧饼、敲肉羹、庆元香菇" },
+  "合肥": { geography:"安徽省中部，江淮之间", culture:"包拯故里，科技之城", history:"三国旧地，淮军摇篮", scenery:"逍遥津、包公园、三河古镇、巢湖", food:"臭鳜鱼、合肥烘糕、庐州烤鸭、吴山贡鹅" },
+  "芜湖": { geography:"安徽省东南部，长江与青弋江交汇", culture:"长江巨埠，皖江明珠", history:"开埠通商，近代米市", scenery:"方特主题公园、赭山、鸠兹古镇", food:"傻子瓜子、芜湖烧饼、虾籽面、小笼汤包" },
+  "蚌埠": { geography:"安徽省北部，淮河之滨", culture:"珠城，火车拉来的城市", history:"大禹会诸侯之地，津浦铁路重镇", scenery:"龙子湖风景区、张公山、涂山", food:"蚌埠烧饼夹里脊、雪圆馄饨、怀远石榴" },
+  "淮南": { geography:"安徽省中北部，淮河中游", culture:"豆腐发源地，花鼓灯之乡", history:"淝水之战古战场", scenery:"八公山、上窑山、茅仙洞、寿县古城", food:"淮南牛肉汤、八公山豆腐、寿县大救驾" },
+  "马鞍山": { geography:"安徽省东部，长江下游南岸", culture:"诗歌之城", history:"李白终老之地，历代文人题咏", scenery:"采石矶、长江天门山、李白墓园", food:"采石茶干、当涂大肉面、黄池酱菜" },
+  "淮北": { geography:"安徽省北部，黄淮平原", culture:"口子酒产地", history:"相山脚下，运河古城", scenery:"相山风景区、隋唐大运河遗址", food:"口子窖酒、淮北烫面、砀山酥梨" },
+  "铜陵": { geography:"安徽省中南部，长江南岸", culture:"中国古铜都，铜文化", history:"青铜文化发源地之一", scenery:"天井湖、铜陵淡水豚自然保护区、大通古镇", food:"铜陵生姜、太平烧卖" },
+  "安庆": { geography:"安徽省西南部，长江北岸", culture:"黄梅戏之乡，安徽之源", history:"安徽省省会旧址，陈独秀故里", scenery:"天柱山、迎江寺、振风塔、花亭湖", food:"江毛水饺、墨子酥、山芋粉圆子" },
+  "黄山": { geography:"安徽省南部山区，皖浙赣交界", culture:"黄山归来不看岳，五绝奇松", history:"徽州文化核心区", scenery:"黄山风景区、西递、宏村、歙县古城", food:"黄山烧饼、臭鳜鱼、毛豆腐、石耳" },
+  "滁州": { geography:"安徽省东部，江淮之间", culture:"醉翁亭记欧阳修，改革之乡", history:"小岗村农村改革发源地", scenery:"琅琊山醉翁亭、明中都皇故城、白鹭岛", food:"琅琊酥糖、雷官板鸭、滁菊茶" },
+  "阜阳": { geography:"安徽省西北部，淮河上游", culture:"管仲故里，百亿江淮粮仓", history:"春秋管仲出生地", scenery:"八里河风景区、颍州西湖、管鲍祠", food:"格拉条、太和板面、阜阳枕头馍" },
+  "宿州": { geography:"安徽省北部，淮北平原", culture:"楚汉文化，刘邦故里", history:"楚汉相争主战场", scenery:"皇藏峪、虞姬墓、灵璧石", food:"符离集烧鸡、萧县羊肉汤、宿州sa汤" },
+  "六安": { geography:"安徽省西部，大别山北麓", culture:"红军故乡，瓜片之乡", history:"皖西革命根据地", scenery:"天堂寨、万佛湖、大别山主峰白马尖", food:"六安瓜片、霍山石斛、皖西白鹅" },
+  "亳州": { geography:"安徽省西北部，黄淮平原", culture:"华佗故里，曹操故里，花戏楼", history:"三国文化、曹氏家族故里", scenery:"花戏楼、曹操地下运兵道、华祖庵", food:"牛肉馍、嘛糊、涡阳干扣面、古井贡酒" },
+  "池州": { geography:"安徽省南部，长江南岸", culture:"千载诗人地，傩戏之乡", history:"杏花村杜牧诗作之地", scenery:"九华山、牯牛降、杏花村、升金湖", food:"九华素饼、石台硒茶、池州小粑" },
+  "宣城": { geography:"安徽省东南部，皖江城市带", culture:"文房四宝之城，宣纸宣笔产地", history:"宣州刺史韩愈，徽文化核心区", scenery:"敬亭山、桃花潭、查济古镇、徽杭古道", food:"宣州酱鸭、水阳三鲜、绩溪臭鳜鱼" },
+  "福州": { geography:"福建省东部，闽江入海口", culture:"榕城，有福之州，茉莉花茶故乡", history:"海上丝绸之路重要起点", scenery:"三坊七巷、鼓山、西湖公园、平潭", food:"佛跳墙、鱼丸、捞化、福州肉燕、茉莉花茶" },
+  "厦门": { geography:"福建省东南沿海，海岛城市", culture:"海上花园，鹭岛", history:"经济特区，侨乡文化", scenery:"鼓浪屿、环岛路、厦门大学、南普陀寺", food:"沙茶面、海蛎煎、土笋冻、烧肉粽" },
+  "莆田": { geography:"福建省东部沿海，兴化湾畔", culture:"妈祖故里，木雕之城", history:"妈祖文化发源地", scenery:"湄洲岛、南少林寺、九鲤湖、广化寺", food:"莆田卤面、兴化米粉、妈祖平安面、荔枝肉" },
+  "三明": { geography:"福建省中西部，武夷山脉与戴云山脉之间", culture:"客家文化区", history:"长征出发地之一", scenery:"大金湖、泰宁古城、玉华洞、桃源洞", food:"沙县小吃（拌面、扁肉、蒸饺、炖罐）" },
+  "泉州": { geography:"福建省东南沿海，晋江流域", culture:"世界遗产城市，宋元中国世界海洋商贸中心", history:"联合国教科文组织认定世界遗产", scenery:"开元寺、清净寺、崇武古城、惠安女", food:"面线糊、闽南菜、洪濑鸡爪、润饼" },
+  "漳州": { geography:"福建省南部，九龙江下游", culture:"花果之城，水仙花之乡", history:"闽南文化重要代表", scenery:"南靖土楼、云水谣古镇、东山岛、火山岛", food:"卤面、猫仔粥、四果汤、片仔癀草" },
+  "南平": { geography:"福建省北部，武夷山脉", culture:"双世遗城市，武夷山茶文化", history:"朱熹故里，宋代理学圣地", scenery:"武夷山风景区、大红袍景区、下梅古村", food:"武夷岩茶、文公菜、光饼、建瓯板鸭" },
+  "龙岩": { geography:"福建省西南部，闽粤赣三省交界", culture:"客家祖地，革命老区", history:"古田会议召开地", scenery:"永定土楼、古田会议遗址、冠豸山、长汀古城", food:"长汀豆腐干、客家擂茶、永定菜干扣肉" },
+  "宁德": { geography:"福建省东北部，沿海山区", culture:"畲族文化区，海上天湖", history:"中国大黄鱼之乡", scenery:"太姥山、白水洋·鸳鸯溪、霞浦滩涂、三都澳", food:"福鼎肉片、霞浦海鲜、畲族乌米饭、福安穆阳线面" },
+  "南昌": { geography:"江西省北部，赣江之滨", culture:"红色英雄城，江南水都", history:"南昌起义发生地", scenery:"滕王阁、八一起义纪念馆、秋水广场、鄱阳湖", food:"瓦罐汤、南昌拌粉、藜蒿炒腊肉、白糖糕" },
+  "景德镇": { geography:"江西省东北部，昌江流域", culture:"瓷都，中国英文名China来源", history:"千年瓷都，宋真宗赐名景德", scenery:"古窑民俗博览区、瑶里古镇、陶溪川", food:"碱水粑、冷粉、饺子粑、景德镇茶点" },
+  "萍乡": { geography:"江西省西部，湘赣边界", culture:"安源工运圣地", history:"安源煤矿，中国工人运动发源地", scenery:"武功山、孽龙洞、安源路矿工人纪念馆", food:"萍乡炒粉、辣子炒肉、武功山笋" },
+  "九江": { geography:"江西省北部，长江与鄱阳湖交汇", culture:"赣北门户，茶圣陆羽故里", history:"白鹿洞书院，朱熹讲学之地", scenery:"庐山、鄱阳湖、石钟山、浔阳楼", food:"庐山石耳、武宁棍子鱼、鄱阳湖银鱼、九江茶饼" },
+  "新余": { geography:"江西省中部，赣江支流袁水流域", culture:"钢城，太阳能之城", history:"因钢设市", scenery:"仙女湖、抱石公园、蒙山", food:"新余蜜橘、分宜电厂螺蛳" },
+  "鹰潭": { geography:"江西省东北部，信江之畔", culture:"道教祖庭，铜业基地", history:"龙虎山道教发源地", scenery:"龙虎山（上清宫嗣汉天师府）、嗣汉天师府", food:"天师板栗烧鸡、上清豆腐、泸溪河桃酥" },
+  "赣州": { geography:"江西省南部，赣江上游", culture:"客家摇篮，红色故都", history:"客家民系形成的核心地区", scenery:"赣州古城墙、郁孤台、宋城博物馆", food:"赣南脐橙、赣州鱼饼、兴国米粉鱼、客家酿豆腐" },
+  "吉安": { geography:"江西省中部，赣江中游", culture:"革命圣地，井冈山所在地", history:"红色革命根据地", scenery:"井冈山、武功山、白鹭洲书院", food:"井冈山红米、炒石螺、永新狗肉" },
+  "宜春": { geography:"江西省西部，赣江支流袁水流域", culture:"月亮之都，禅宗圣地", history:"马祖道场，百丈清规诞生地", scenery:"明月山、温汤温泉、化成寺、仰山", food:"宜春扎粉、温汤发糕、丰城冻米糖" },
+  "抚州": { geography:"江西省东部，抚河流域", culture:"才子之乡，中国戏曲之乡", history:"王安石、汤显祖故里", scenery:"拟岘台、流坑古村、麻姑山、大觉山", food:"抚州泡粉、临川牛杂、南丰蜜桔" },
+  "上饶": { geography:"江西省东北部，浙赣闽皖四省交界", culture:"上乘富饶之地，婺源所在地", history:"朱熹故里，徽文化核心区", scenery:"婺源、龟峰、三清山、望仙谷", food:"婺源荷包红鲤、糊豆腐、上饶炒粉" },
+  "济南": { geography:"山东省中部偏西，黄河下游", culture:"泉城，天下第一泉", history:"齐鲁古都，扁鹊故里", scenery:"趵突泉、大明湖、千佛山、黑虎泉", food:"把子肉、甜沫、油旋、九转大肠" },
+  "青岛": { geography:"山东省东南部，黄海之滨", culture:"帆船之都，啤酒之城", history:"近代殖民留下的德式风情", scenery:"栈桥、崂山、啤酒街、琴岛", food:"青岛啤酒、海鲜水饺、烤鱿鱼、脂渣" },
+  "淄博": { geography:"山东省中部，黄河下游", culture:"齐国故都，陶琉之都", history:"齐国都城临淄，世界足球起源", scenery:"周村古商城、聊斋城、中国陶瓷琉璃馆", food:"周村烧饼、博山酥锅、沂源苹果" },
+  "枣庄": { geography:"山东省南部，京杭大运河沿岸", culture:"铁道游击队故乡", history:"台儿庄大战发生地", scenery:"台儿庄古城、微山湖红荷湿地、抱犊崮", food:"台儿庄黄牛肉、辣子鸡、菜煎饼" },
+  "东营": { geography:"山东省北部，黄河入海口", culture:"石油之城，湿地之城", history:"胜利油田所在地", scenery:"黄河口生态旅游区、孙武祠", food:"黄河口大闸蟹、利津水煎包、广饶驴肉" },
+  "烟台": { geography:"山东省东部，胶东半岛北岸", culture:"葡萄酒城，仙境海岸", history:"北临大海，开埠通商", scenery:"蓬莱阁、养马岛、烟台山、金沙滩", food:"烟台苹果、蓬莱海鲜、烟台焖子、张裕葡萄酒" },
+  "潍坊": { geography:"山东省中北部，渤海莱州湾畔", culture:"风筝之都，世界风筝城", history:"郑板桥故里", scenery:"十笏园、白浪河风筝广场、青州古城", food:"朝天锅、鸡鸭和乐、潍坊萝卜、和乐" },
+  "济宁": { geography:"山东省西南部，运河之滨", culture:"孔孟之乡，运河文化", history:"孔府所在，京杭大运河中枢", scenery:"曲阜三孔（孔府、孔庙、孔林）、微山湖", food:"孔府宴、济宁甏肉干饭、微山湖咸鸭蛋" },
+  "泰安": { geography:"山东省中部，泰山脚下", culture:"国山之首，世界自然文化双遗产", history:"历代帝王封禅之地", scenery:"泰山、岱庙、方特欢乐世界、彩石溪", food:"泰山三美（白菜、豆腐、水）、煎饼卷大葱" },
+  "威海": { geography:"山东省东部，威海湾畔", culture:"海滨花园城市，甲午海战地", history:"甲午战争爆发地", scenery:"刘公岛、成山头、那香海、国际海水浴场", food:"海鲜、韩餐、威海刺参、荣成海带" },
+  "日照": { geography:"山东省东南部，黄海之滨", culture:"水上运动之都，联合国人居奖", history:"新亚欧大陆桥桥头堡", scenery:"万平口海滨风景区、东夷小镇、五莲山", food:"日照绿茶、海鲜煎饼、岚山豆腐" },
+  "临沂": { geography:"山东省东南部，临沂河流域", culture:"商贸物流之都，革命老区", history:"沂蒙革命根据地", scenery:"沂蒙山、孟良崮、临沂海洋世界、地下大峡谷", food:"临沂炒鸡、糁汤、煎饼" },
+  "德州": { geography:"山东省西北部，运河之滨", culture:"九达天衢，神京门户", history:"京杭大运河重要节点", scenery:"苏禄王墓、减河湿地公园、董子读书台", food:"德州扒鸡、保店驴肉、乐陵金丝小枣" },
+  "聊城": { geography:"山东省西部，京杭大运河畔", culture:"江北水城，葫芦之乡", history:"京杭大运河重要码头", scenery:"东昌湖、光岳楼、山陕会馆、宛园", food:"魏氏熏鸡、聊城铁公鸡、高唐老豆腐" },
+  "滨州": { geography:"山东省北部，黄河之滨", culture:"孙子故里，吕剧之乡", history:"兵圣孙子故里", scenery:"孙子故里森林公园、魏集古镇、黄河岛", food:"滨州锅子饼、沾化冬枣、邹平香椿" },
+  "菏泽": { geography:"山东省西南部，黄河下游", culture:"牡丹之都，武术之乡", history:"曹州古城，黄河文明", scenery:"曹州牡丹园、水浒好汉城、孙膑旅游城", food:"单县羊肉汤、菏泽烧饼、东明香肚" },
+  "郑州": { geography:"河南省中部偏北，黄河南岸", culture:"中原商城，商都，绿城", history:"少林寺所在地，商朝古都", scenery:"少林寺、嵩山、黄帝故里、河南博物院", food:"烩面、胡辣汤、道口烧鸡、合记羊肉汤" },
+  "开封": { geography:"河南省东部，黄河南岸", culture:"八朝古都，北方水城", history:"北宋都城东京，世界上最繁华都市", scenery:"清明上河园、龙亭、铁塔、包公祠", food:"灌汤包、桶子鸡、花生糕、炒凉粉" },
+  "洛阳": { geography:"河南省西部，黄河中游", culture:"千年帝都，牡丹花城", history:"十三朝古都，龙门石窟所在地", scenery:"龙门石窟、白马寺、洛阳老街、丽景门", food:"洛阳水席、牛肉汤、牡丹燕菜、浆面条" },
+  "平顶山": { geography:"河南省中部偏西，伏牛山东麓", culture:"煤城，汝瓷之乡", history:"曲艺和戏曲文化丰富", scenery:"尧山、中原大佛、三苏园、香山寺", food:"鲁山揽锅菜、宝丰酒、郏县饸饹面" },
+  "安阳": { geography:"河南省最北部，晋冀豫三省交界", culture:"甲骨文之乡，文字博物馆", history:"商朝都城殷墟，世界文化遗产", scenery:"殷墟、红旗渠、岳飞庙、羑里城", food:"道口烧鸡、安阳血糕、粉浆饭、皮渣" },
+  "鹤壁": { geography:"河南省北部，淇河之畔", culture:"诗经故乡，淇河文化", history:"鬼谷子讲学地，云梦山", scenery:"云梦山、大伾山、古灵山、淇河天然太极图", food:"浚县八大碗、缠丝鸭蛋、吴庄饸饹" },
+  "新乡": { geography:"河南省北部，太行山南麓", culture:"豫北重镇，陈桥兵变发生地", history:"仰韶文化和龙山文化遗址", scenery:"八里沟、万仙山（郭亮村）、比干庙、京华园", food:"红焖羊肉、获嘉饸饹条、新乡烧鸡" },
+  "焦作": { geography:"河南省北部，太行山南麓", culture:"太极拳发源地，煤矿文化", history:"陈氏太极拳发源地", scenery:"云台山（含红石峡、茱萸峰）、神农山、青天河", food:"博爱浆面条、武陟油茶、铁棍山药" },
+  "濮阳": { geography:"河南省东北角，黄河之滨", culture:"龙城，杂技之乡", history:"颛顼帝都，春秋卫國故地", scenery:"戚城遗址、仓颉陵、龙湖、濮阳杂技", food:"濮阳壮馍、濮城烧羊肉、一机厂凉皮" },
+  "许昌": { geography:"河南省中部，许昌人遗址", culture:"三国文化之乡，钧瓷之都", history:"曹操迎汉献帝都许，钧瓷发源地", scenery:"曹丞相府、春秋楼、神垕古镇灬钧官窑址", food:"许昌烩面、红油热豆腐、禹州焖子" },
+  "漯河": { geography:"河南省中部，沙河与澧河交汇", culture:"食品名城，说文解字作者故里", history:"说文解字作者许慎故里", scenery:"南街村（小岗村）、许慎文化园、沙澧河风景区", food:"北舞渡闪式胡辣汤、漯河麻团、双汇火腿" },
+  "三门峡": { geography:"河南省西部，黄河之滨", culture:"天鹅之城，豫西门户", history:"仰韶文化发现地", scenery:"天鹅湖、函谷关、三门峡大坝、甘山国家森林公园", food:"虢国羊肉汤、观音堂牛肉、灵宝苹果" },
+  "南阳": { geography:"河南省西南部，伏牛山南麓", culture:"诸葛亮躬耕地，医圣张仲景故里", history:"东汉刘秀起兵地，三顾茅庐发生地", scenery:"卧龙岗武侯祠、老界岭、内乡县衙、丹江口水库", food:"南阳蒸菜、新野板面、方城烩面、镇平烧鸡" },
+  "商丘": { geography:"河南省东部，豫鲁苏皖四省交界", culture:"火文化发源地，商人商业发源地", history:"商朝起源地，华商始祖王亥故里", scenery:"芒砀山、汉梁文化公园、燧皇陵、应天书院", food:"商丘麻花、利民羊肉汤、虞城贾寨豆腐干" },
+  "信阳": { geography:"河南省最南端，淮河上游", culture:"毛尖之都，歌舞之乡", history:"楚文化重要发源地", scenery:"鸡公山、南湾湖、灵山、西九华山", food:"信阳毛尖茶、信阳炖菜、罗山大肠汤、商城筒鲜鱼" },
+  "周口": { geography:"河南省东南部，沙河、颍河、贾鲁河交汇", culture:"羲皇故里，老子故里", history:"伏羲和老子故里", scenery:"太昊陵（伏羲陵）、老子故里、关帝庙", food:"逍遥镇胡辣汤、周口烧麦、淮阳黄花菜" },
+  "驻马店": { geography:"河南省南部，汝河之畔", culture:"重阳节发源地，传奇人物故里", history:"盘古文化、梁祝爱情故事发源地之一", scenery:"嵖岈山风景区、薄山湖、铜山湖、杨靖宇纪念馆", food:"汝南涮牛肚、正道小磨香油、确山板栗" },
+  "济源": { geography:"河南省西北部，愚公移山故事发生地", culture:"愚公移山故事发源地", history:"古代济水源头", scenery:"王屋山、小浪底、五龙口猕猴区、黄河三峡", food:"济源土馍、济源冬凌草茶" },
+  "武汉": { geography:"湖北省东部，长江与汉江交汇", culture:"江城，大武汉，九省通衢", history:"辛亥革命首义之地", scenery:"黄鹤楼、东湖、黄鹤楼、户部巷", food:"热干面、豆皮、武昌鱼、鸭脖子" },
+  "黄石": { geography:"湖北省东南部，长江中游南岸", culture:"青铜古都，水泥之城", history:"铜绿山古矿冶遗址", scenery:"铜绿山古铜矿遗址、磁湖、西塞山、仙岛湖", food:"黄石港饼、灵溪豆豉、太子豆腐" },
+  "十堰": { geography:"湖北省西北部，秦巴山区", culture:"汽车城，仙山秀水", history:"武当道教文化核心区", scenery:"武当山（世界文化遗产）、丹江口水库、神农架", food:"房县小花菇、郧西马头羊、丹江口鱼头" },
+  "宜昌": { geography:"湖北省西部，长江三峡西陵峡口", culture:"三峡门户，屈原故里", history:"屈原故里，昭君出塞地", scenery:"三峡大坝、屈原故里、葛洲坝、清江画廊", food:"三峡肥鱼、宜昌凉虾、萝卜饺子、宜昌柑橘" },
+  "襄阳": { geography:"湖北省西北部，汉江之畔", culture:"古城，诸葛故居，兵家必争之地", history:"三国故事重要发生地，刘备三顾茅庐", scenery:"古隆中、襄阳古城墙、唐城影视基地、汉江夜游", food:"襄阳牛杂面、宜城大虾、孔明菜、黄酒" },
+  "鄂州": { geography:"湖北省东部，长江中游南岸", culture:"武昌鱼故乡，园林城市", history:"孙权称帝武昌", scenery:"西山风景区、莲花山、梁子湖生态旅游区", food:"武昌鱼、梁子湖螃蟹、鄂州豆腐" },
+  "荆门": { geography:"湖北省中部，江汉平原北部", culture:"农谷之城，网球之乡", history:"荆楚文化重要发源地", scenery:"明显陵（世界文化遗产）、漳河风景区、绿林古兵寨", food:"荆门蟠龙菜、钟祥米茶、京山白花菜" },
+  "孝感": { geography:"湖北省东北部，府河之畔", culture:"孝文化名城，董永故里", history:"董永卖身葬父，七仙女故事发生地", scenery:"董永公园、双峰山、白兆山、汤池温泉", food:"孝感麻糖、汉川汈汊湖螃蟹、应城汤池甲鱼" },
+  "荆州": { geography:"湖北省中南部，长江中游", culture:"楚国故都，三国之城", history:"春秋战国楚国都城，关羽镇守十年", scenery:"荆州古城墙、荆州博物馆、关帝庙、洪湖蓝田生态园", food:"荆州鱼糕、公安锅盔、荆州八宝饭、沙市早堂面" },
+  "黄冈": { geography:"湖北省东部，大别山南麓", culture:"教授之乡，教育名城", history:"苏东坡谪居地，红色革命老区", scenery:"东坡赤壁、大别山主峰天堂寨、罗田薄刀峰、麻城龟峰山", food:"黄州烧梅、罗田板栗、武穴酥糖、黄冈东坡肉" },
+  "咸宁": { geography:"湖北省东南部，幕阜山脉", culture:"温泉之城，桂花之乡", history:"三国赤壁古战场", scenery:"三国赤壁古战场、温泉谷、隐水洞、九宫山", food:"嘉鱼莲藕、贺胜鸡汤、通山包坨、崇阳雷竹笋" },
+  "随州": { geography:"湖北省北部，桐柏山南麓", culture:"炎帝神农故里，编钟古乐之乡", history:"炎帝故里，曾侯乙编钟出土地", scenery:"炎帝神农故里、曾侯乙墓遗址、大洪山、桐柏山", food:"随州泡泡青、拐子饭、广水滑肉、洪山鸡" },
+  "恩施": { geography:"湖北省西南部，武陵山区", culture:"土家族苗族自治州，世界硒都", history:"土家族聚居地，摆手舞发源地", scenery:"恩施大峡谷、腾龙洞、土司城、坪坝营", food:"恩施炕土豆、土家腊肉、合渣、恩施玉露茶" },
+  "仙桃": { geography:"湖北省中南部，江汉平原", culture:"体操之乡，状元之乡", history:"体操冠军杨威、李小双故乡", scenery:"梦里水乡、沔阳古城遗址、排湖风景区", food:"沔阳三蒸、仙桃鳝鱼粉、锅块" },
+  "潜江": { geography:"湖北省中南部，江汉平原腹地", culture:"小龙虾之乡，曹禺故里", history:"戏剧家曹禺故乡", scenery:"曹禺公园、潜江生态龙虾城、兴隆水利枢纽", food:"潜江油焖大虾、财鱼面、黄湾耦" },
+  "天门": { geography:"湖北省中部偏南，江汉平原北部", culture:"茶圣陆羽故里，三蒸发源地", history:"陆羽著《茶经》，蒸菜技艺发源地", scenery:"陆羽故里、竟陵派文学发源地", food:"天门蒸菜（沔阳三蒸）、天门锅盔、黄潭米粉" },
+  "长沙": { geography:"湖南省东部，湘江之畔", culture:"楚汉名城，娱乐之都，美食星城", history:"三国时为楚国地，清初为省城", scenery:"岳麓山、橘子洲、太平街、天心阁", food:"湘菜、臭豆腐、口味虾、糖油粑粑" },
+  "株洲": { geography:"湖南省东部，湘江中游", culture:"火车拉来的城市，铁路交通枢纽", history:"京广铁路和浙赣铁路交汇地", scenery:"炎帝陵、神农谷国家森林公园、方特欢乐世界", food:"攸县香干、株洲什锦菜、唐人神香肠" },
+  "湘潭": { geography:"湖南省中部偏东，湘江中下游", culture:"伟人故里，湘莲之乡", history:"毛泽东、彭德怀、陈赓等名人故里", scenery:"韶山毛泽东故居、彭德怀故居、昭山", food:"毛氏红烧肉、剁椒鱼头、湘莲" },
+  "衡阳": { geography:"湖南省南部，湘江中游", culture:"雁城，五岳独秀衡山所在地", history:"衡山为五岳之一，佛教禅宗发源地之一", scenery:"南岳衡山、石鼓书院、回雁峰、来雁塔", food:"衡阳鱼粉、南岳素斋、黄椒鱼头、祁东酥脆枣" },
+  "邵阳": { geography:"湖南省中部偏西南，雪峰山东麓", culture:"梅山文化发源地，湘菜重镇", history:"楚文化的发祥地之一", scenery:"崀山（世界自然遗产）、南山牧场、武冈古城", food:"武冈血浆鸭、邵阳米粉、宝庆猪血丸子、卤菜" },
+  "岳阳": { geography:"湖南省东北部，洞庭湖之滨", culture:"洞庭湖畔，岳阳楼记", history:"屈原投江地，岳阳楼千古名篇", scenery:"岳阳楼、洞庭湖、君山岛、东洞庭湖湿地", food:"岳阳烧烤、巴陵全鱼席、平江酱干、洞庭腊肉" },
+  "常德": { geography:"湖南省西北部，沅江下游", culture:"桃花源里的城市，诗国诗城", history:"陶渊明《桃花源记》原型地", scenery:"桃花源、常德诗墙、柳叶湖、花岩溪", food:"常德牛肉粉、酱板鸭、石门肥肠、澧县葡萄" },
+  "张家界": { geography:"湖南省西北部，武陵山脉", culture:"世界地质公园，阿凡达取景地", history:"土家族聚居地", scenery:"武陵源（世界自然遗产）、天门山、黄龙洞、宝峰湖", food:"三下锅、土家酸肉、葛根粉、岩耳" },
+  "益阳": { geography:"湖南省北部，洞庭湖南岸", culture:"竹文化之城，羽毛球冠军摇篮", history:"三国古战场", scenery:"茶马古道、奥林匹克体育中心、安化黑茶园", food:"安化黑茶、松花皮蛋、桃江笋、益阳麻辣烫" },
+  "郴州": { geography:"湖南省南部，南岭山脉北麓", culture:"粤港澳后花园，林邑之城", history:"赵子龙智取桂阳典故", scenery:"东江湖（小东江雾漫）、莽山、仰天湖、苏仙岭", food:"东江鱼、栖凤渡鱼粉、永兴冰糖橙、马田豆腐" },
+  "永州": { geography:"湖南省南部，湘江源头", culture:"潇湘之源，柳宗元谪居地", history:"柳宗元写《永州八记》", scenery:"零陵古城、阳明山、九嶷山、柳子庙", food:"永州血鸭、东安鸡、永州异蛇酒、祁阳曲米鱼" },
+  "怀化": { geography:"湖南省西南部，云贵高原东麓", culture:"古建筑博物馆，多民族文化", history:"侗族文化中心，古驿站", scenery:"芷江受降纪念坊、万佛山、黔阳古城、通道侗寨", food:"芷江鸭、通道腌肉、侗族油茶、怀化血鸭" },
+  "娄底": { geography:"湖南省中部，湘江支流涟水流域", culture:"湘军故里，蚩尤故里", history:"曾国藩湘军发源地之一", scenery:"梅山龙宫、紫鹊界梯田、湄江风景区、曾国藩故居", food:"水车鱼冻、新化杯子糕、永丰辣酱、涟源面粉" },
+  "湘西": { geography:"湖南省西北部，武陵山区", culture:"土家族苗族自治州，神秘湘西", history:"沈从文故乡，边城故事发生地", scenery:"凤凰古城、芙蓉镇（王村）、矮寨奇观、猛洞河", food:"湘西腊肉、酸汤鱼、血粑鸭、苗家酸肉" },
+  "广州": { geography:"广东省中南部，珠江入海口", culture:"粤文化中心，花城，美食之都", history:"海上丝绸之路主港，两千年不衰", scenery:"珠江夜游、广州塔（小蛮腰）、陈家祠、沙面", food:"早茶（虾饺/烧麦/凤爪）、白切鸡、煲仔饭、肠粉" },
+  "深圳": { geography:"广东省南部沿海，珠江口东岸", culture:"改革开放之城，移民城市", history:"从小渔村到国际都市的奇迹", scenery:"世界之窗、东部华侨城、大梅沙、平安大厦", food:"椰子鸡、乳鸽、潮汕牛肉火锅、海鲜" },
+  "珠海": { geography:"广东省南部，珠江口西岸", culture:"百岛之市，浪漫之城", history:"中国最早的经济特区之一", scenery:"情侣路、珠海渔女、港珠澳大桥、长隆海洋王国", food:"横琴蚝、珠海膏蟹、白蕉海鲈、渔记茶餐厅" },
+  "汕头": { geography:"广东省东部，韩江三角洲南端", culture:"潮汕文化核心区，美食之乡", history:"潮汕商帮发源地之一", scenery:"小公园开埠区、南澳岛、潮汕历史文化博物馆", food:"牛肉火锅、潮汕生腌、粿条、潮汕朥饼" },
+  "佛山": { geography:"广东省中部，珠江三角洲腹地", culture:"武术之乡，粤剧发源地，陶艺之都", history:"黄飞鸿、李小龙、叶问故里", scenery:"祖庙、清晖园、西樵山、岭南天地", food:"顺德双皮奶、均安蒸猪、陈村粉、盲公饼" },
+  "韶关": { geography:"广东省北部，南岭山脉南麓", culture:"丹霞地貌命名地，客家文化区", history:"珠玑巷南迁汉人祖居地", scenery:"丹霞山（世界自然遗产）、南华寺、梅关古道", food:"客家酿豆腐、马坝油粘米、乐昌香芋扣肉" },
+  "湛江": { geography:"广东省西南部，雷州半岛", culture:"海鲜之都，中国对虾之乡", history:"广州湾，法国租界历史", scenery:"湖光岩（玛珥湖）、金沙湾、南极村、硇洲岛", food:"炭烤生蚝、湛江白切鸡、金鲳鱼、硇洲鲍鱼" },
+  "肇庆": { geography:"广东省中西部，西江之畔", culture:"岭南文化发祥地，包青天任职地", history:"宋徽宗亲赐御书肇庆得名", scenery:"鼎湖山、七星岩、星湖绿道、广宁竹海", food:"裹蒸粽、肇庆蒸粉果、德庆何首乌、巴戟" },
+  "江门": { geography:"广东省中南部，珠江三角洲西岸", culture:"中国第一侨乡，碉楼之乡", history:"开平碉楼世界文化遗产", scenery:"开平碉楼与村落、立园、赤坎古镇、上下川岛", food:"新会陈皮、台山黄鳝饭、古井烧鹅、恩平烧饼" },
+  "茂名": { geography:"广东省西南部，鉴江流域", culture:"中国水果之乡，南方油城", history:"冼夫人故里", scenery:"中国第一滩、放鸡岛、露天矿生态公园、浮山岭", food:"化州糖水、茂名白切鸡、水东芥菜、电城蚝炸" },
+  "惠州": { geography:"广东省东南部，珠江三角洲东岸", culture:"客家侨乡，岭南名山", history:"苏轼寓居地，革命根据地", scenery:"西湖、巽寮湾、罗浮山、双月湾", food:"盐焗鸡、酿豆腐、艾粄、沥林鹅" },
+  "梅州": { geography:"广东省东北部，粤东客家山区", culture:"世界客都，足球之乡，金柚之乡", history:"全球客家人的精神家园", scenery:"客家围龙屋、梅州雁南飞茶田、松口古镇、阴那山", food:"客家酿豆腐、盐焗鸡、梅州金柚、客家娘酒" },
+  "汕尾": { geography:"广东省东南沿海，粤东鱼仓", culture:"海陆丰文化，红色根据地", history:"中国第一个苏维埃政权诞生地", scenery:"凤山妈祖、红海湾、玄武山、金町湾", food:"汕尾小米、菜粿、晨洲蚝、陆丰鱼丸" },
+  "河源": { geography:"广东省东北部，东江上游", culture:"万绿之源，恐龙蛋化石之乡", history:"客家古邑，岭南文化发祥地", food:"河源万绿湖鱼、紫金椒酱、龙川柿饼、客家黄酒" },
+  "阳江": { geography:"广东省西南部，海陵岛畔", culture:"风筝之乡，中国刀剪之都", history:"南海一号古沉船打捞地", scenery:"海陵岛（十里银滩）、闸坡大角湾、凌霄岩", food:"闸坡墨鱼饼、阳江豆豉、鹅乸饭、玛仔" },
+  "清远": { geography:"广东省中北部，北江之畔", culture:"漂流之乡，温泉之城", history:"凤城，岭南古邑", scenery:"连州地下河、英德宝晶宫、阳元石、湟川三峡", food:"清远白切鸡、东陂腊味、英德红茶、九龙豆腐" },
+  "东莞": { geography:"广东省中南部，珠江口东岸", culture:"世界工厂，制造业名城", history:"林则徐虎门销烟地", scenery:"可园、松山湖、虎门炮台、下坝坊", food:"烧鹅濑粉、塘厦碌鹅、东莞腊肠、眉山牛肉" },
+  "中山": { geography:"广东省中南部，珠江三角洲", culture:"孙中山故乡，侨乡", history:"孙中山先生故里", scenery:"孙中山故居、中山詹园、岐江夜游、崖口村", food:"石岐乳鸽、东升脆肉皖、小榄鱼球、三乡濑粉" },
+  "潮州": { geography:"广东省东部沿海，韩江中下游", culture:"潮汕文化核心，工艺美术之乡", history:"潮州府城，岭海名邦", scenery:"广济桥、牌坊街、韩文公祠、潮州古城", food:"潮汕牛肉火锅、潮州工夫茶、潮汕朥饼、潮州卤鹅" },
+  "揭阳": { geography:"广东省东部，榕江流域", culture:"亚洲玉都，青铜时代遗址", history:"潮汕三江之一揭阳江流域", scenery:"揭阳学宫、黄满寨瀑布、惠来海滨、阳美玉都", food:"揭阳乒乓粿、惠来绿豆饼、揭西擂茶、隆江猪脚饭" },
+  "云浮": { geography:"广东省中西部，西江之畔", culture:"石材之城，硫铁矿都", history:"禅宗六祖惠能故里", scenery:"国恩寺（六祖圆寂地）、天露山、蟠龙洞、百里石材画廊", food:"新兴凉果、罗定鱼腐、托洞腐竹、云浮南乳肉" },
+  "南宁": { geography:"广西壮族自治区中南部，邕江之畔", culture:"绿城，半城树色半城楼", history:"广西壮族自治区首府", scenery:"青秀山、南湖公园、三街两巷、扬美古镇", food:"老友粉（南宁代表美食）、柠檬鸭、酸嘢、粉饺" },
+  "柳州": { geography:"广西壮族自治区中北部，柳江之畔", culture:"中国西南工业重镇，螺蛳粉之都", history:"柳江人化石发现地，壮族歌仙刘三姐故乡", scenery:"柳江夜景、程阳八寨、马鞍山、鱼峰山", food:"螺蛳粉（柳州名片）、柳州酸、柳城云片糕" },
+  "桂林": { geography:"广西壮族自治区东北部，漓江之畔", culture:"桂林山水甲天下", history:"历史文化名城", scenery:"漓江、象鼻山、两江四湖、阳朔西街", food:"桂林米粉、阳朔啤酒鱼、荔浦芋扣肉、桂花糕" },
+  "梧州": { geography:"广西壮族自治区东部，浔江与桂江交汇", culture:"粤语发源地，绿城水都", history:"粤语发源地之一，两广咽喉", scenery:"骑楼城、白云山、龙母庙、梧州中山纪念堂", food:"龟苓膏、冰泉豆浆、六堡茶、纸包鸡" },
+  "北海": { geography:"广西壮族自治区南端，北部湾畔", culture:"中国最宜居海滨城市之一", history:"南珠故乡，海上丝路始发港", scenery:"银滩、涠洲岛、北海老街、侨港风情街", food:"海鲜（皮皮虾/花蟹）、越南卷粉、糖水" },
+  "防城港": { geography:"广西壮族自治区最南端，北部湾畔", culture:"边境城市，京族聚居地", history:"防城港与越南相邻，海洋民族", scenery:"金滩、簕山古渔村、东兴口岸、万尾金滩", food:"海鲜、京族风吹饼、防城港卷粉、十万山竹笋" },
+  "钦州": { geography:"广西壮族自治区南部，北部湾畔", culture:"坭兴陶都，中华白海豚故乡", history:"孙中山《建国方略》提出建设", scenery:"三娘湾（看海豚）、刘冯故居、钦州老街", food:"钦州大蚝、灵山荔枝、浦北红椎菌、灵山武利牛巴" },
+  "贵港": { geography:"广西壮族自治区东南部，浔郁平原", culture:"荷城，佛教禅宗发源地之一", history:"太平天国金田起义地", scenery:"太平天国金田起义地址、西山风景区、南山寺、东湖公园", food:"白切鹅、桥圩鸭肉粉、桂平绿豆糕" },
+  "玉林": { geography:"广西壮族自治区东南部，郁江流域", culture:"岭南都会，狗肉节争议之城", history:"杨贵妃故里", scenery:"大容山、谢鲁山庄、真武阁、勾漏洞", food:"玉林牛巴、陆川猪脚、博白空心菜、玉林牛腩粉" },
+  "百色": { geography:"广西壮族自治区西部，右江流域", culture:"红色旅游城市，铝都", history:"邓小平百色起义地", scenery:"通灵大峡谷、德保红叶、靖西鹅泉、乐业大石围天坑", food:"百色芒果、田阳芒姑娘、右江鱼片、隆林黑山羊" },
+  "贺州": { geography:"广西壮族自治区东部，桂江流域", culture:"客家文化、瑶族文化交融地", history:"临贺古城，历史悠久", scenery:"黄姚古镇、姑婆山、贺州温泉、紫云洞", food:"黄姚豆豉、客家豆腐酿、贺州瓜花酿、南乡腊味" },
+  "河池": { geography:"广西壮族自治区西北部，红水河流域", culture:"长寿之乡，世界铜鼓之王", history:"刘三姐故乡，壮族文化核心区", scenery:"巴马长寿村（世界长寿之乡）、宜州刘三姐故里、德胜红葡萄酒庄", food:"巴马香猪、宜州牛肉条、环江菜牛、罗城葡萄酒" },
+  "来宾": { geography:"广西壮族自治区中部，红水河下游", culture:"桂中水城，忻城糯玉米", history:"太平天国重要活动区", scenery:"莫氏土司衙门、莲花山、武宣百崖大峡谷", food:"来宾红薯干、金秀瑶族竹筒饭、忻城糯玉米" },
+  "崇左": { geography:"广西壮族自治区西南部，左江流域", culture:"边关文化，德天瀑布所在地", history:"左江花山岩画世界文化遗产", scenery:"德天瀑布（跨国瀑布）、明仕田园、友谊关、花山岩画", food:"凭祥菠萝蜜、左州芒果片、崇左酸粥、明仕珍珠鸭" },
+  "海口": { geography:"海南省北部，海南岛最大河流入海口", culture:"椰城，热带海滨城市", history:"海南省会，中国最南端省会", scenery:"骑楼老街、假日海滩、火山口地质公园、冯小刚电影公社", food:"海南清补凉、文昌鸡、椰子鸡、老爸茶" },
+  "三亚": { geography:"海南省最南端，热带海滨", culture:"天涯海角，热带度假天堂", history:"古代流放贬谪之地", scenery:"天涯海角、亚龙湾、蜈支洲岛、南山文化旅游区", food:"海鲜大餐、和乐蟹、抱罗粉、热带水果" },
+  "儋州": { geography:"海南省西北部，洋浦半岛", culture:"千年古郡，儋州调腔之乡", history:"苏轼谪居三年地，民间艺术丰富", scenery:"东坡书院、千年古盐田、儋州中和古镇、松涛天湖", food:"儋州米烂、东坡肉、松涛鳙鱼、洛基粽子" },
+  "重庆": { geography:"中国西南部，长江上游，山城", culture:"火锅之都，巴渝文化", history:"三国时为巴郡，抗战时为陪都", scenery:"洪崖洞、解放碑、长江三峡、大足石刻", food:"重庆火锅（小天鹅/德庄）、辣子鸡、酸辣粉、万州烤鱼" },
+  "成都": { geography:"四川省中部，成都平原", culture:"天府之国，休闲之都，大熊猫故乡", history:"三国蜀汉都城，金沙遗址", scenery:"宽窄巷子、锦里、大熊猫基地、都江堰、青城山", food:"火锅、串串香、担担面、钟水饺、龙抄手" },
+  "自贡": { geography:"四川省南部，沱江流域", culture:"千年盐都，恐龙之乡，彩灯之城", history:"井盐开采两千年，中国最古老的天然气井", scenery:"恐龙博物馆、盐业历史博物馆、燊海井、仙市古镇", food:"冷吃兔、水煮牛肉、火边子牛肉、自贡蜂窝煤" },
+  "攀枝花": { geography:"四川省最南端，金沙江与雅砻江交汇", culture:"万里长江上游第一城，阳光花城", history:"因三线建设而生的钢铁城市", scenery:"二滩国家森林公园、格萨拉、颛顼龙洞、米易阳光", food:"盐边羊肉米线、攀枝花芒果、雅砻江鱼" },
+  "泸州": { geography:"四川省东南部，长江与沱江交汇", culture:"酒城，中国酒文化博物馆", history:"浓香型白酒泸州老窖产地", scenery:"太平古镇、佛宝森林公园、黄荆老林、张坝桂圆林", food:"泸州老窖酒、泸州白糕、古蔺麻辣鸡、合江烤鱼" },
+  "德阳": { geography:"四川省中部，成都平原北部", culture:"重型装备制造基地，三星堆所在地", history:"三星堆古蜀文明遗址", scenery:"三星堆遗址博物馆、白马关、庞统祠、绵竹年画村", food:"连山回锅肉、绵竹松花皮蛋、中江挂面" },
+  "绵阳": { geography:"四川省北部，涪江流域", culture:"科技城，中国唯一科技城", history:"李白故里", scenery:"越王楼、九皇山、罗浮山温泉、药王谷", food:"绵阳米粉、江油肥肠、梓潼酥饼、羌族美食" },
+  "广元": { geography:"四川省北部，嘉陵江上游", culture:"女皇故里，剑门蜀道", history:"武则天出生地，三国古战场", scenery:"剑门关、翠云廊、昭化古城、明月峡", food:"剑门豆腐、广元凉面、朝天核桃饼、苍溪雪梨" },
+  "遂宁": { geography:"四川省中部，涪江中游", culture:"观音故里，死海所在地", history:"古代梓州，经济繁荣", scenery:"中国死海（漂浮黑泥）、灵泉寺、广德寺、宋瓷博物馆", food:"蓬溪姜糕、卓筒鸡、唐糍粑、射洪麦加" },
+  "内江": { geography:"四川省东南部，沱江中下游", culture:"甜城，大千故里", history:"张大千故乡，蔗糖产地", scenery:"大千纪念馆、隆昌石牌坊、资中文庙", food:"内江牛肉面、大千干烧鱼、甜城蜜饯、板板桥油炸杧" },
+  "乐山": { geography:"四川省西南部，岷江、大渡河、青衣江交汇", culture:"乐山大佛所在地", history:"佛文化中心，海棠香国", scenery:"乐山大佛、峨眉山、嘉定坊、罗目古镇", food:"甜皮鸭、钵钵鸡、西坝豆腐、翘脚牛肉" },
+  "南充": { geography:"四川省东北部，嘉陵江中游", culture:"绸都，春节文化之乡", history:"三国文化重要城市，春节文化发源地", scenery:"阆中古城（春节发源地）、仪陇朱德故里、凌云山", food:"张飞牛肉、保宁醋、南充丝绸、南部肥肠" },
+  "眉山": { geography:"四川省中部偏西南，成都平原西南缘", culture:"东坡故里，千载诗书城", history:"苏东坡故乡，三苏祠所在地", scenery:"三苏祠、瓦屋山、彭祖山、柳江古镇", food:"东坡肘子、龙眼酥、眉山泡菜、丹棱冻粑" },
+  "宜宾": { geography:"四川省南部，金沙江与岷江交汇，长江起点", culture:"酒都，五粮液产地", history:"僰人文化，南丝绸之路", scenery:"蜀南竹海、石海洞乡、兴文石海、李庄古镇", food:"宜宾燃面、五粮液系列、李庄白肉、竹笋系列" },
+  "广安": { geography:"四川省东部，渠江中下游", culture:"邓小平故里", history:"改革开放总设计师邓小平故里", scenery:"邓小平故里、华蓥山石林、协兴镇", food:"邓小平家乡菜、广安盐皮蛋、岳池米粉、武胜猪肝面" },
+  "达州": { geography:"四川省东北部，秦巴山区", culture:"巴人文化发源地，中国气都", history:"巴蜀文化交汇区", scenery:"真佛山、百里峡、八台山、賨人谷", food:"灯影牛肉、达州麻辣鸡、东柳醪糟、渠县黄花" },
+  "雅安": { geography:"四川省西部，青衣江流域", culture:"雨城，大熊猫故乡，世界茶文化发源地", history:"茶马古道起点", scenery:"碧峰峡、上里古镇、蒙顶山、牛背山", food:"雅鱼（砂锅雅鱼）、蒙顶甘露茶、挞挞面、石棉烧烤" },
+  "巴中": { geography:"四川省东北部，米仓山南麓", culture:"川陕苏区核心，红军之乡", history:"川陕革命根据地核心", scenery:"光雾山（红叶）、诺水河溶洞、恩阳古镇、空山天盆", food:"南江黄羊汤、通江银耳羹、巴中串串" },
+  "资阳": { geography:"四川省中部，沱江中游", culture:"陈毅元帅故里，柠檬之乡", history:"三贤故里，陈毅元帅故乡", scenery:"陈毅故里、圆觉洞、安岳石刻、陈毅纪念园", food:"安岳柠檬、简阳羊肉汤、资阳蜜橘" },
+  "阿坝": { geography:"四川省西北部，青藏高原东南缘", culture:"藏族羌族自治州，九寨沟黄龙所在地", history:"长征经过的雪山草地", scenery:"九寨沟、黄龙、四姑娘山、达古冰川、若尔盖草原", food:"牦牛肉、青稞酒、藏式酥油茶、羌族咂酒" },
+  "甘孜": { geography:"四川省西部，青藏高原东缘", culture:"康定情歌故乡，藏族文化", history:"茶马古道核心区", scenery:"康定情歌（木格措）、稻城亚丁、海螺沟冰川、丹巴美人谷", food:"藏香猪、青稞糌粑、康定牦牛肉干、丹巴香猪腿" },
+  "凉山": { geography:"四川省西南部，金沙江流域", culture:"彝族自治州，航天城", history:"卫星发射中心，西昌卫星发射地", scenery:"西昌卫星发射中心、泸沽湖（部分在四川）、邛海、螺髻山", food:"火盆烧烤、会理石榴、冕宁火腿、凉山苦荞" },
+  "贵阳": { geography:"贵州省中部，山水林城", culture:"避暑之都，林城", history:"西南山区重镇", scenery:"黔灵山公园、黄果树瀑布（安顺）、青岩古镇、甲秀楼", food:"肠旺面、酸汤鱼、丝娃娃、花溪牛肉粉" },
+  "六盘水": { geography:"贵州省西部，乌蒙山区", culture:"中国凉都，避暑天堂", history:"三线建设时期新建城市", scenery:"玉舍国家森林公园、乌蒙大草原、北盘江大桥、妥乐古银杏", food:"水城烙锅、羊肉粉、盘县火腿、刺梨干" },
+  "遵义": { geography:"贵州省北部，黔川渝交界", culture:"转折之城，茅台酒产地", history:"遵义会议召开地，四渡赤水", scenery:"遵义会议会址、赤水丹霞、茅台镇、湄潭茶海", food:"遵义羊肉粉、茅台酒系列、湄潭米皮、豆花面" },
+  "安顺": { geography:"贵州省中西部，黄果树瀑布所在地", culture:"屯堡文化之乡，中国瀑乡", history:"明代屯堡移民文化", scenery:"黄果树瀑布、龙宫、天星桥、屯堡古镇", food:"安顺裹卷、夺夺粉、波波糖、安顺三道菜" },
+  "毕节": { geography:"贵州省西北部，乌蒙山区", culture:"洞穴之乡，彝族文化", history:"彝族土司文化区", scenery:"织金洞、草海、百里杜鹃、九洞天", food:"毕节汤圆、威宁火腿、织金荞凉粉、黔西糍粑块" },
+  "铜仁": { geography:"贵州省东北部，梵净山脚下", culture:"梵天净土，温泉之城", history:"黔东门户，佛教名山", scenery:"梵净山（世界自然遗产）、凤凰古城（近邻）、石阡温泉", food:"铜仁社饭、江口米豆腐、沿河沙子空心李" },
+  "黔西南": { geography:"贵州省西南部，南盘江流域", culture:"布依族苗族自治州，金州", history:"马岭河峡谷，万峰林", scenery:"马岭河峡谷、万峰林、双乳峰、贞丰三岔河", food:"贞丰糯米饭、兴义刷把头、安龙凉剪粉" },
+  "黔东南": { geography:"贵州省东南部，苗族侗族自治州", culture:"苗族侗族文化核心区，世界乡土文化保护基金", history:"世界乡土文化基金会总部所在地", scenery:"西江千户苗寨、侗寨肇兴、镇远古城、岜沙苗寨", food:"酸汤鱼、米酒、苗家腊肉、侗族油茶" },
+  "黔南": { geography:"贵州省南部，布依族苗族自治州", culture:"世界最大单口径射电望远镜所在地", history:"喀斯特地貌博物馆", scenery:"中国天眼（FAST）、荔波大小七孔、茂兰喀斯特", food:"荔波米片、都匀毛尖茶、独山盐酸菜、三都水族马尾绣" },
+  "昆明": { geography:"云南省中部，云贵高原中部", culture:"春城，四季如春，花都", history:"云南省省会，历史文化名城", scenery:"滇池、石林、云南民族村、金马碧鸡坊、翠湖", food:"过桥米线、汽锅鸡、野生菌火锅、鲜花饼" },
+  "曲靖": { geography:"云南省东部，珠江源头", culture:"珠江源头爨文化区", history:"古爨文化发源地", scenery:"罗平油菜花海、九龙瀑布、珠江源、会泽古城", food:"沾益辣子鸡、宣威火腿、曲靖蒸饵丝、会泽稀豆粉" },
+  "玉溪": { geography:"云南省中部，滇中腹地", culture:"烟草王国，聂耳故乡", history:"人民音乐家聂耳故乡", scenery:"抚仙湖（高原深水湖）、红塔山、聂耳故居、澄江化石地", food:"玉溪冰稀饭、抚仙湖铜锅鱼、易门野生菌、新平酸菜" },
+  "保山": { geography:"云南省西部，怒江流域", culture:"滇西翡翠，永子围棋产地", history:"古代南方丝绸之路重要节点", scenery:"腾冲热海、和顺古镇、火山热海、高黎贡山", food:"腾冲饵丝、大救驾（腾冲名菜）、保山小粒咖啡、稀豆粉" },
+  "昭通": { geography:"云南省东北部，金沙江流域", culture:"咽喉西蜀，锁钥南滇", history:"云南文化三大发源地之一", scenery:"大山包黑颈鹤保护区、豆沙关、盐津豆花", food:"昭通苹果、天麻炖鸡、油糕稀豆粉、水富燃面" },
+  "丽江": { geography:"云南省西北部，金沙江中游", culture:"纳西族古城，世界文化遗产", history:"茶马古道重镇，纳西族东巴文化", scenery:"丽江古城、玉龙雪山、泸沽湖、拉市海", food:"腊排骨火锅、鸡豆凉粉、丽江粑粑、纳西烤肉" },
+  "普洱": { geography:"云南省西南部，澜沧江流域", culture:"普洱茶故乡，茶马古道源头", history:"普洱茶从这里走向世界", scenery:"普洱太阳河国家公园、茶山古茶林、中华普洱茶博园", food:"普洱茶宴、景东无量山乌骨鸡、思茅烤鱼" },
+  "临沧": { geography:"云南省西南部，澜沧江怒江之间", culture:"佤族文化中心，世界佤乡", history:"世界佤族文化发源地", scenery:"沧源翁丁原始村落、临沧大雪山、耿马南汀河", food:"佤族稀饭、临沧坚果、牛干巴、凤庆滇红茶" },
+  "楚雄": { geography:"云南省中部，彝族自治州", culture:"彝族文化核心区", history:"东方人类故乡，元谋人遗址", scenery:"元谋人遗址、彝人古镇、紫溪山、世界恐龙谷", food:"楚雄牛肝菌、武定壮鸡、南华野生菌、永仁芒果" },
+  "红河": { geography:"云南省东南部，红河流域", culture:"哈尼族梯田文化", history:"世界遗产红河哈尼梯田", scenery:"元阳哈尼梯田、建水古城、弥勒锦屏山、河口口岸", food:"过桥米线（蒙自）、建水烧豆腐、石屏豆腐、蒙自年糕" },
+  "文山": { geography:"云南省东南部，壮族苗族自治州", culture:"三七之乡，壮族坡芽歌书", history:"老山精神发源地", scenery:"普者黑（喀斯特湿地）、丘北辣椒、坝美世外桃源", food:"三七炖鸡、丘北辣椒、文山米线、砚山米线" },
+  "西双版纳": { geography:"云南省南端，热带雨林", culture:"傣族文化中心，热带风情", history:"傣族泼水节发源地", scenery:"野象谷、傣族园、热带花卉园、望天树景区", food:"傣族手抓饭、香茅草烤鱼、菠萝紫米饭、版纳竹筒饭" },
+  "大理": { geography:"云南省大理白族自治州，洱海之畔", culture:"风花雪月，下关风、上关花、苍山雪、洱海月", history:"南诏国、大理国都城", scenery:"苍山洱海、大理古城、双廊古镇、喜洲古镇、崇圣寺三塔", food:"乳扇、饵丝、喜洲破酥粑粑、生皮、酸辣鱼" },
+  "德宏": { geography:"云南省西部，傣族景颇族自治州", culture:"中缅边境，珠宝之乡", history:"南方丝绸之路重要节点", scenery:"瑞丽一寨两国、芒市勐焕大金塔、盈江石梯村", food:"撒撇（牛撒撇）、德宏泡鲁达、瑞丽柠檬鸡、竹筒饭" },
+  "怒江": { geography:"云南省西北部，怒江流域", culture:"傈僳族文化，峡谷文化", history:"溜索文化、纹面女", scenery:"怒江大峡谷、丙中洛（人神共居）、独龙江、碧罗雪山", food:"漆油鸡、老窝火腿、独龙牛、傈僳族手抓饭" },
+  "迪庆": { geography:"云南省西北部，藏族聚居区", culture:"香格里拉核心区", history:"詹姆斯·希尔顿《消失的地平线》原型地", scenery:"普达措国家公园、松赞林寺、梅里雪山、香格里拉古城", food:"牦牛肉火锅、藏香猪、酥油茶、青稞酒、糌粑" },
+  "拉萨": { geography:"西藏自治区中部，雅鲁藏布江支流拉萨河畔", culture:"日光城，藏传佛教圣地", history:"松赞干布建立，历代达赖喇嘛驻锡地", scenery:"布达拉宫、大昭寺、八廓街、罗布林卡、纳木措", food:"酥油茶、糌粑、藏面、牦牛肉干、甜茶" },
+  "日喀则": { geography:"西藏自治区西南部，雅鲁藏布江中上游", culture:"西藏第二大城市，班禅驻锡地", history:"后藏中心，藏戏发源地", scenery:"扎什伦布寺、珠穆朗玛峰、卡若拉冰川、萨迦寺", food:"朋必（豌豆凉粉）、藏族酥脆面点、岗巴羊肉" },
+  "昌都": { geography:"西藏自治区东部，澜沧江上游", culture:"康巴文化中心，藏东门户", history:"茶马古道要冲", scenery:"强巴林寺、然乌湖、澜沧江峡谷、孜珠寺", food:"康巴糌粑、藏北风干肉、酥油茶、芒康葡萄酒" },
+  "林芝": { geography:"西藏自治区东南部，雅鲁藏布江中下游", culture:"西藏江南，雪域小江南", history:"门巴族、珞巴族聚居地", scenery:"雅鲁藏布大峡谷、南迦巴瓦峰、巴松措、桃花沟", food:"藏香猪、石锅鸡、鲁朗石锅、松茸菌" },
+  "山南": { geography:"西藏自治区南部，雅鲁藏布江中游南岸", culture:"藏文化发源地，西藏第一块农田", history:"西藏文明发祥地，松赞干布出生地", scenery:"桑耶寺、雍布拉康、羊卓雍措、昌珠寺", food:"雅砻藏香猪、泽当酸奶、藏族面条" },
+  "那曲": { geography:"西藏自治区北部，藏北高原", culture:"羌塘草原，牦牛之乡", history:"游牧文化核心区", scenery:"纳木措、羌塘草原、念青唐古拉山、可可西里边缘", food:"风干牦牛肉、酥油茶、羌塘酸奶、藏北糌粑" },
+  "阿里": { geography:"西藏自治区西部，羌塘高原", culture:"世界屋脊的屋脊，圣地中的圣地", history:"古象雄文明发源地", scenery:"冈仁波齐（神山）、玛旁雍措（圣湖）、古格王朝遗址、札达土林", food:"酥油茶、糌粑、藏北风干肉、阿里青稞酒" },
+  "西安": { geography:"陕西省中部关中平原，渭河之畔", culture:"十三朝古都，周秦汉唐", history:"中华文明重要发祥地，周秦汉唐四大统一王朝都城", scenery:"兵马俑、大雁塔、古城墙、回民街、钟楼", food:"肉夹馍、凉皮、羊肉泡馍、biangbiang面、甑糕" },
+  "铜川": { geography:"陕西省中部，关中平原北部", culture:"药王孙思邈故里，耀州窑产地", history:"唐代名医孙思邈故里", scenery:"药王山、照金香山、耀州窑博物馆、玉华宫", food:"耀州窝窝面、雪花糖、铜川大樱桃" },
+  "宝鸡": { geography:"陕西省西部，关中平原西端", culture:"青铜器之乡，周秦文化发祥地", history:"周王朝发迹之地", scenery:"法门寺、太白山、秦岭主峰周公庙", food:"岐山臊子面、西府扯面、擀面皮、宝鸡茶酥" },
+  "咸阳": { geography:"陕西省中部偏西，渭河北岸", culture:"中国金字塔之都，秦始皇陵所在地", history:"秦帝国都城，中国第一帝都", scenery:"茂陵、乾陵（武则天与李治合葬墓）、袁家村", food:"汇通面、咸阳biangbiang面、乾县豆腐脑" },
+  "渭南": { geography:"陕西省东部，关中平原东部", culture:"三圣故里，字圣仓颉、酒圣杜康故里", history:"字圣仓颉故里", scenery:"华山、少华山、司马迁祠、党家村", food:"华山酥饼、蒲城椽头蒸馍、水盆羊肉、韩城花椒" },
+  "延安": { geography:"陕西省北部，黄土高原腹地", culture:"中国革命圣地", history:"中共党中央在延安十三年", scenery:"宝塔山、枣园、杨家岭、黄河壶口瀑布（陕西侧）", food:"延安羊杂碎、洋芋擦擦、子长煎饼、延安抿节" },
+  "汉中": { geography:"陕西省西南部，秦岭与巴山之间", culture:"汉家发祥地，朱鹮之乡", history:"刘邦被封汉王，建立汉朝", scenery:"武侯祠（勉县）、黎坪国家森林公园、华阳古镇、朱鹮梨园", food:"热米皮、菜豆腐、罐罐茶、西乡牛肉干" },
+  "榆林": { geography:"陕西省北部，毛乌素沙地南缘", culture:"九边重镇，塞上明珠", history:"明长城要塞，古代军事重镇", scenery:"镇北台、红碱淖（沙漠湖泊）、波浪谷、统万城遗址", food:"榆林豆腐、羊杂碎、绥德黄馍馍、定边酿皮" },
+  "安康": { geography:"陕西省东南部，秦巴山区", culture:"硒谷之城，秦巴明珠", history:"汉江文化带", scenery:"瀛湖风景区、南宫山、旬阳太极城、石泉古城", food:"蒸面、紫阳富硒茶、岚皋摔碗酒、旬阳拐枣酒" },
+  "商洛": { geography:"陕西省东南部，秦岭南麓", culture:"戏剧之乡，贾平凹故乡", history:"商鞅封邑，秦岭最美的地方", scenery:"牛背梁国家森林公园、金丝峡、漫川古镇、塔云山", food:"商洛搅团、橡子凉粉、镇安板栗炖鸡、洛南豆腐" },
+  "兰州": { geography:"甘肃省中部，黄河唯一穿城而过的城市", culture:"黄河之都，陆都心脏", history:"丝绸之路重镇", scenery:"黄河母亲雕像、中山桥、白塔山、五泉山", food:"兰州牛肉拉面、牛奶鸡蛋醪糟、灰豆子、手抓羊肉" },
+  "嘉峪关": { geography:"甘肃省西北部，河西走廊", culture:"天下雄关，明长城起点", history:"明长城最西端关口", scenery:"嘉峪关关城、长城第一墩、悬壁长城、七一冰川", food:"嘉峪关烤肉、杏皮茶、羊肉粉汤" },
+  "金昌": { geography:"甘肃省西北部，河西走廊东段", culture:"镍都，花城", history:"因镍矿开发而兴", scenery:"紫金花城、骊靬古城（古罗马军团后裔村）、巴丹吉林沙漠边缘", food:"双湾食葵、永昌羊肉、锁阳酒" },
+  "白银": { geography:"甘肃省中部，黄河上游", culture:"铜城，曾经的矿业城市", history:"工矿业城市", scenery:"黄河石林国家地质公园、寿鹿山国家森林公园", food:"酸烂肉、会宁胡麻油、靖远枸杞" },
+  "天水": { geography:"甘肃省东南部，渭河上游", culture:"陇上江南，秦人发祥地", history:"秦王朝发祥地", scenery:"麦积山石窟、伏羲庙、大地湾遗址、仙人崖", food:"天水浆水面、呱呱面皮、秦安蜜桃、清水轩辕酒" },
+  "武威": { geography:"甘肃省中部，河西走廊东端", culture:"马踏飞燕出土地，凉州", history:"汉武帝派骠骑将军霍去病大破匈奴设立", scenery:"雷台汉墓（马踏飞燕出土地）、鸠摩罗什寺、文庙、白塔寺", food:"三套车（面+肉+茶）、武威面皮、民勤沙米凉粉" },
+  "张掖": { geography:"甘肃省西北部，河西走廊中部", culture:"七彩丹霞，张国臂掖", history:"古丝绸之路要冲", scenery:"张掖丹霞国家地质公园、马蹄寺、大佛寺、平山湖大峡谷", food:"张掖炒炮（卷糕）、搓鱼面、杏皮茶、卤肉炒炮" },
+  "平凉": { geography:"甘肃省东部，泾河上游", culture:"道教圣地，针灸之乡", history:"崆峒山道教发源地", scenery:"崆峒山、云崖寺、龙泉寺、王母宫", food:"平凉红牛、静宁烧鸡、庄浪暖锅、华亭核桃" },
+  "酒泉": { geography:"甘肃省西北部，河西走廊西端", culture:"航天城，石油城", history:"霍去病酒泉而定，酒泉卫星发射中心", scenery:"酒泉卫星发射中心、敦煌莫高窟、鸣沙山月牙泉、雅丹地貌", food:"敦煌驴肉黄面、杏皮茶、瓜州蜜瓜、嘉峪关烤肉" },
+  "庆阳": { geography:"甘肃省东部，陇东黄土高原", culture:"岐黄故里，香包刺绣之乡", history:"中医药学鼻祖岐伯故里", food:"庆阳臊子面、环县羊羔肉、镇原糖油饼、宁县牛犊肉" },
+  "定西": { geography:"甘肃省中部，黄土高原", culture:"中国薯都，马铃薯之乡", history:"丝绸之路重镇", scenery:"贵清山、遮阳山、首阳山（伯夷叔齐采薇地）", food:"定西宽粉（马铃薯粉条）、岷县点心、渭源党参炖鸡" },
+  "陇南": { geography:"甘肃省东南部，秦岭与岷山交汇", culture:"陇上江南，大熊猫故乡", history:"秦人发祥地之一", scenery:"宕昌官鹅沟、康县阳坝、武都万象洞、文县天池", food:"陇南面皮、武都洋芋搅团、康县茶叶、文县咂杆酒" },
+  "临夏": { geography:"甘肃省西南部，临夏回族自治州", culture:"中国彩陶之乡，花儿之乡", history:"古代丝绸之路南道重镇", scenery:"刘家峡水库、松鸣岩、和政古动物化石博物馆、炳灵寺石窟", food:"临夏手抓羊肉、甜麦子、八宝盖碗茶、河沿面片" },
+  "甘南": { geography:"甘肃省西南部，甘南藏族自治州", culture:"九色香巴拉", history:"藏族文化核心区", scenery:"拉卜楞寺、郎木寺、桑科草原、扎尕那、米拉日巴佛阁", food:"藏包、蕨麻猪、酥油茶、青稞炒面、牦牛酸奶" },
+  "西宁": { geography:"青海省东部，黄河支流湟水流域", culture:"青藏高原门户，夏都", history:"唐蕃古道要冲", scenery:"塔尔寺、青海湖（近邻）、东关清真大寺、丹噶尔古城", food:"青海老酸奶、酿皮、炕锅羊肉、青稞面片、手抓羊肉" },
+  "海东": { geography:"青海省东北部，黄河与湟水河之间", culture:"河湟文化核心区", history:"青海人口最多的地区", scenery:"互助土族风情园、循化孟达天池、乐都瞿昙寺、喇家遗址", food:"土族互助馄饨、循化线辣椒、海东青稞饼" },
+  "海北": { geography:"青海省东北部，青海湖北岸", culture:"金银滩草原，两弹诞生地", history:"原子弹氢弹研产地", scenery:"青海湖、鸟岛（沙岛）、金银滩草原、原子城纪念馆", food:"刚察黄蘑菇、祁连藏羊肉、海晏羔羊肉" },
+  "黄南": { geography:"青海省东南部，黄南藏族自治州", culture:"热贡艺术之乡", history:"唐卡艺术中心", scenery:"坎布拉国家地质公园、吾屯上寺、郭麻日寺、年保玉则（部分在四川）", food:"藏式包子、河南县瀨牛酸奶、泽库手抓" },
+  "海南": { geography:"青海省东南部，青海湖南岸", culture:"青海湖环湖文化", history:"环青海湖藏族牧区", scenery:"青海湖二郎剑景区、倒淌河、日月山、倒淌河文成公主庙", food:"青海湖裸鲤、共和盆地青稞、藏族酸奶" },
+  "果洛": { geography:"青海省东南部，阿尼玛卿雪山脚下", culture:"格萨尔王史诗传唱地", history:"格萨尔史诗主要流传区", scenery:"阿尼玛卿雪山、扎陵湖、鄂陵湖、年保玉则（仙女湖）", food:"玛沁手抓、久治藏羊肉、果洛藏麻花" },
+  "玉树": { geography:"青海省西南部，长江黄河澜沧江三江源", culture:"康巴藏族文化核心，三江源", history:"玉树地震遗址，格萨尔史诗中心", scenery:"三江源自然保护区、可可西里（边缘）、文成公主庙、新寨玛尼城", food:"玉树牦牛、藏式麻花、酥油茶、曲麻莱蕨麻" },
+  "海西": { geography:"青海省西部，柴达木盆地", culture:"柴达木循环经济试验区", history:"盐湖资源富集", scenery:"茶卡盐湖（天空之镜）、察尔汗盐湖、昆仑山口、可可西里（边缘）", food:"格尔木烤羊肉、察尔汗盐湖鱼、青海老面片" },
+  "银川": { geography:"宁夏回族自治区中部，银川平原", culture:"塞上江南，回族文化核心", history:"西夏王朝都城兴庆府", scenery:"西夏王陵、镇北堡影视城、沙湖、南关清真大寺", food:"手抓羊肉、羊杂碎、宁夏滩羊肉、炒糊饽、八宝茶" },
+  "石嘴山": { geography:"宁夏回族自治区北部，贺兰山与黄河之间", culture:"山水园林城市", history:"因生产无烟煤而兴的工业城市", scenery:"沙湖、贺兰山岩画、石嘴山森林公园", food:"石嘴山沙湖鱼头、黄渠桥羊羔肉、宁夏枸杞" },
+  "吴忠": { geography:"宁夏回族自治区中部，黄河灌区", culture:"回族之乡，中国回商文化核心", history:"清真美食聚集地", scenery:"中华黄河楼、青铜峡108塔、黄河大峡谷", food:"吴忠手抓、同心油香、馓子、宁夏滩羊肉、回族八宝茶" },
+  "固原": { geography:"宁夏回族自治区南部，六盘山区", culture:"丝路重镇，红色旅游地", history:"红军长征翻越六盘山", scenery:"六盘山国家森林公园、火石寨、须弥山石窟、萧关遗址", food:"固原羊羔肉、燕面揉揉、回族馓子、六盘山药膳" },
+  "中卫": { geography:"宁夏回族自治区西部，腾格里沙漠南缘", culture:"沙漠水城，枸杞之乡", history:"古代边塞军事重镇", scenery:"沙坡头（沙漠旅游胜地）、黄河宫、高庙、金沙岛", food:"中卫硒砂瓜、中卫手抓、同心清炖羊肉" },
+  "乌鲁木齐": { geography:"新疆维吾尔自治区北部，天山北麓", culture:"亚心之都，冰雪之城", history:"清代新疆省城", scenery:"天山天池、红山公园、国际大巴扎、南山牧场", food:"大盘鸡、烤羊肉串、手抓饭、馕、奶茶" },
+  "克拉玛依": { geography:"新疆维吾尔自治区西北部，准噶尔盆地西部", culture:"石油之城，黑油山", history:"因石油开采而生的城市", scenery:"世界魔鬼城、黑油山、克拉玛依河景区", food:"克拉玛依凉皮、红烧狗鱼、烤全羊" },
+  "吐鲁番": { geography:"新疆维吾尔自治区东部，吐鲁番盆地", culture:"火洲，中国最低的盆地", history:"古丝绸之路重镇，葡萄城", scenery:"葡萄沟、火焰山、坎儿井、交河故城、高昌故城", food:"葡萄、哈密瓜、烤全羊、手抓饭、馕" },
+  "哈密": { geography:"新疆维吾尔自治区最东端，新疆东大门", culture:"哈密瓜故乡，丝路咽喉", history:"哈密回王驻地", scenery:"巴里坤草原、天山庙、回王府、五堡魔鬼城", food:"哈密瓜、烤羊排、巴里坤风干肉、哈密大枣" },
+  "昌吉": { geography:"新疆维吾尔自治区中北部，天山北麓", culture:"回族文化，美食之城", history:"清代商埠", scenery:"天山天池（部分在昌吉）、努尔加大峡谷、江布拉克", food:"昌吉拌面、九碗三行子、回族丸子汤、椒麻鸡" },
+  "博尔塔拉": { geography:"新疆维吾尔自治区西北部，艾比湖畔", culture:"蒙古族文化，阿拉山口口岸", history:"精博铁路要冲", scenery:"赛里木湖、阿拉山口口岸、艾比湖、怪石峪", food:"赛里木湖高白鲑、博尔塔拉手抓肉、哈萨克族奶茶" },
+  "巴音郭楞": { geography:"新疆维吾尔自治区中部，天山南麓", culture:"华夏第一州，库尔勒香梨", history:"古丝绸之路重镇", scenery:"博斯腾湖、巴音布鲁克草原（九曲十八弯）、罗布泊、塔克拉玛干沙漠", food:"库尔勒香梨、博斯腾湖鱼、尉犁烤全羊、罗布人烤鱼" },
+  "阿克苏": { geography:"新疆维吾尔自治区西部，塔里木盆地北缘", culture:"冰糖心苹果之乡，龟兹文化", history:"古龟兹国所在地", scenery:"天山神秘大峡谷、库车大寺、克孜尔千佛洞、神木园", food:"阿克苏冰糖心苹果、库车馕、库车小白杏、温宿核桃" },
+  "克孜勒苏": { geography:"新疆维吾尔自治区西部，帕米尔高原", culture:"柯尔克孜族文化", history:"丝绸之路重要节点", scenery:"克孜尔千佛洞（部分在阿克苏）、慕士塔格峰、卡拉库里湖", food:"柯尔克孜酸奶疙瘩、帕米尔高原牦牛" },
+  "喀什": { geography:"新疆维吾尔自治区西南部，帕米尔高原东麓", culture:"维吾尔文化发源地，丝路明珠", history:"喀喇汗王朝都城，丝路活化石", scenery:"喀什古城、艾提尕尔清真寺、香妃墓、帕米尔高原、塔什库尔干", food:"烤羊肉串、馕坑肉、玛仁糖（切糕）、石榴汁、缸子肉" },
+  "和田": { geography:"新疆维吾尔自治区最南部，昆仑山北麓", culture:"玉石之乡，丝路绢都", history:"古丝绸之路南道重镇，和田玉产地", scenery:"和田夜市、葡萄长廊、玉龙喀什河（淘玉）、塔克拉玛干沙漠公路", food:"和田红枣、和田烤鸡蛋、馕坑包子、核桃馕" },
+  "伊犁": { geography:"新疆维吾尔自治区西部，天山西部", culture:"塞外江南，薰衣草之乡", history:"伊犁将军驻地，新疆将军府", scenery:"那拉提草原、霍尔果斯口岸、喀拉峻草原、霍城薰衣草", food:"伊犁马肠、烤全羊、锡伯族火锅、薰衣草蜂蜜" },
+  "塔城": { geography:"新疆维吾尔自治区西北部，准噶尔盆地西北缘", culture:"多民族融合，西部口岸群", history:"中俄贸易口岸", scenery:"巴克图口岸、库鲁斯台草原、塔城伟人山、赤哲勒津敖包", food:"塔城风干肉、俄罗斯族列巴、哈萨克族马肠" },
+  "阿勒泰": { geography:"新疆维吾尔自治区最北部，阿尔泰山脉中段", culture:"人类滑雪起源地，中国雪都", history:"游牧文化核心区", scenery:"喀纳斯湖、禾木村（神的自留地）、可可托海、白哈巴村", food:"布尔津烤鱼、喀纳斯冷水鱼、阿勒泰大尾羊肉、哈萨克族酥油" },
+  "香港": { geography:"中国南海之滨，全球金融中心", culture:"东方之珠，中西文化交汇", history:"鸦片战争后被英国殖民，1997年回归", scenery:"维多利亚港、太平山顶、迪士尼乐园、旺角", food:"茶餐厅美食（菠萝油/丝袜奶茶）、港式烧腊、鱼蛋粉、车仔面" },
+  "澳门": { geography:"珠江口西岸，博彩业中心", culture:"中西文化交融，葡国风情", history:"明清时被葡萄牙殖民，1999年回归", scenery:"大三巴牌坊、威尼斯人娱乐场、妈阁庙、黑沙海滩", food:"葡式蛋挞、猪扒包、葡国鸡、水蟹粥" },
+  "台北": { geography:"台湾省北部，台北盆地", culture:"台湾政治经济文化中心", history:"台湾省会，闽南移民文化", scenery:"101大楼、故宫博物院、士林夜市、阳明山", food:"蚵仔煎、大肠蚵仔面线、牛肉面、凤梨酥" },
+  "高雄": { geography:"台湾省西南部，台湾最大港口城市", culture:"工业港都，重工业城市", history:"台湾第二大城市", scenery:"西子湾、旗津岛、爱河、驳二艺术特区", food:"旗津海鲜、丹丹汉堡（台湾南部长胜组合）、海之冰" },
+  "台中": { geography:"台湾省中部，台中盆地", culture:"台湾地理中心，创意文化", history:"中部都会区核心", scenery:"逢甲夜市、彩虹眷村、921地震教育园、高美湿地", food:"太阳饼、珍珠奶茶（发源地）、大甲芋头酥" },
+  "台南": { geography:"台湾省西南部，台湾最早开发的都市", culture:"台湾饮食文化发源地", history:"荷兰殖民者最早登陆地，郑成功据台中心", scenery:"赤嵌楼、安平古堡、亿载金城、孔庙", food:"担仔面、虱目鱼粥、棺材板、虾卷" },
+};
+
+function getCityInfo(cityName) {
+  return CITY_INFO[cityName] || null;
+}
+
+function buildInfoCardHTML(info, cityName, province) {
+  const items = [
+    { label: "📍 地理位置", value: info.geography, full: true },
+    { label: "🏛️ 人文特色", value: info.culture, full: true },
+    { label: "📜 历史概况", value: info.history, full: true },
+    { label: "🏔️ 自然景观", value: info.scenery, full: false },
+    { label: "🍜 代表美食", value: info.food, full: false },
+  ];
+  let html = '';
+  items.forEach(item => {
+    const cls = item.full ? 'info-item full' : 'info-item';
+    html += `<div class="${cls}">
+      <div class="info-item-label">${item.label}</div>
+      <div class="info-item-value">${item.value}</div>
+    </div>`;
+  });
+  return html;
+}
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+const cx = W / 2, cy = H / 2, radius = W / 2 - 8;
+
+// 当前展示的城市列表（可被筛选器改变）
+let cities = [...ALL_CITIES];
+let currentAngle = 0;
+let spinning = false;
+let animationId = null;
+
+// 色系：12色循环
+const COLORS = [
+  '#E53935', // 红
+  '#FB8C00', // 橙
+  '#FDD835', // 黄
+  '#43A047', // 绿
+  '#1E88E5', // 蓝
+];
+
+function drawWheel(angle, highlightIndex) {
+  const n = cities.length;
+  const arc = (2 * Math.PI) / n;
+  ctx.clearRect(0, 0, W, H);
+
+  for (let i = 0; i < n; i++) {
+    const startAngle = angle + i * arc;
+    const endAngle = startAngle + arc;
+
+    // 扇形
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, startAngle, endAngle);
+    ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length];
+    ctx.fill();
+
+    // 描边
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 高亮中奖扇区（停止后白色粗边框）
+    if (highlightIndex === i) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, startAngle, endAngle);
+      ctx.closePath();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
+    // 文字：rotate 到扇区中心方向，textAlign=left 让文字从里往外延伸（朝外读）
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(startAngle + arc / 2);
+
+    const name = cities[i].city;
+    const fontSize = n > 100 ? 7 : n > 60 ? 9 : n > 30 ? 11 : 13;
+    ctx.font = `bold ${fontSize}px PingFang SC, Microsoft YaHei, sans-serif`;
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'left';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 3;
+
+    // 文字从 wheel 外沿向内写，起点 = radius - fontSize，这样文字朝外（远离中心）延伸
+    ctx.fillText(name, radius - fontSize - 4, fontSize / 3);
+    ctx.restore();
+  }
+
+  // 中心圆
+  ctx.beginPath();
+  ctx.arc(cx, cy, 36, 0, 2 * Math.PI);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function getWinnerIndex(angle) {
+  const n = cities.length;
+  const arc = (2 * Math.PI) / n;
+  // 指针在 canvas 顶部 (270° = 3π/2)。需要找到哪个扇区覆盖这个角度。
+  // 扇区 i 的角度范围: [i*arc + θ, (i+1)*arc + θ)
+  // 扇区中心在 (i+0.5)*arc + θ
+  // 直接求 sector: floor((3π/2 - θ) / arc) mod n
+  let sector = Math.floor((3 * Math.PI / 2 - angle) / arc);
+  // 修正负数情况
+  sector = ((sector % n) + n) % n;
+  return sector;
+}
+
+function spin() {
+  if (spinning || cities.length === 0) return;
+  spinning = true;
+  document.getElementById('spinBtn').disabled = true;
+  document.getElementById('resultCity').textContent = '旋转中...';
+  document.getElementById('resultProvince').textContent = '';
+
+  const totalRotation = (Math.random() * 6 + 8) * 2 * Math.PI; // 8~14圈
+  const duration = 4000 + Math.random() * 2000; // 4~6秒
+  const startAngle = currentAngle;
+  const targetAngle = startAngle - totalRotation;
+  const startTime = performance.now();
+
+  function easeOut(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function frame(now) {
+    const elapsed = now - startTime;
+    const t = Math.min(elapsed / duration, 1);
+    const eased = easeOut(t);
+    currentAngle = startAngle + (targetAngle - startAngle) * eased;
+    drawWheel(currentAngle, t < 1 ? -1 : getWinnerIndex(currentAngle));
+
+    if (t < 1) {
+      animationId = requestAnimationFrame(frame);
+    } else {
+      currentAngle = targetAngle;
+      drawWheel(currentAngle, getWinnerIndex(currentAngle));
+      spinning = false;
+      document.getElementById('spinBtn').disabled = false;
+
+      const winner = getWinnerIndex(currentAngle);
+      showResult(winner);
+    }
+  }
+
+  animationId = requestAnimationFrame(frame);
+}
+
+function showResult(idx) {
+  const city = cities[idx];
+  const el = document.getElementById('resultCity');
+  el.textContent = city.city;
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+  document.getElementById('resultProvince').textContent = '📍 ' + city.province;
+
+  // 显示城市信息卡片
+  const info = getCityInfo(city.city);
+  const card = document.getElementById('infoCard');
+  const grid = document.getElementById('infoGrid');
+  document.getElementById('infoTitle').textContent = city.city;
+  document.getElementById('infoProvince').textContent = city.province;
+
+  if (info) {
+    grid.innerHTML = buildInfoCardHTML(info, city.city, city.province);
+  } else {
+    grid.innerHTML = `<div class="info-item full">
+      <div class="info-item-label">🏙️ ${city.city}</div>
+      <div class="info-item-value">位于 ${city.province}，更多精彩等待你亲自探索发现！</div>
+    </div>`;
+  }
+
+  card.classList.add('visible');
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  launchFirework();
+}
+
+// ===================== 烟花 =====================
+function launchFirework() {
+  const colors = ['#ffffff','#cccccc','#aaaaaa','#888888','#dddddd','#eeeeee','#999999'];
+  for (let f = 0; f < 3; f++) {
+    setTimeout(() => {
+      const fw = document.createElement('div');
+      fw.className = 'firework';
+      const x = Math.random() * window.innerWidth;
+      const y = Math.random() * window.innerHeight * 0.6;
+      fw.style.left = x + 'px';
+      fw.style.top = y + 'px';
+      document.body.appendChild(fw);
+
+      for (let i = 0; i < 20; i++) {
+        const spark = document.createElement('div');
+        spark.className = 'spark';
+        const size = Math.random() * 6 + 4;
+        spark.style.width = size + 'px';
+        spark.style.height = size + 'px';
+        spark.style.background = colors[Math.floor(Math.random() * colors.length)];
+        const angle = (i / 20) * 2 * Math.PI;
+        const dist = Math.random() * 80 + 40;
+        spark.style.setProperty('--tx', `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px)`);
+        spark.style.animationDuration = (Math.random() * 0.5 + 0.8) + 's';
+        fw.appendChild(spark);
+      }
+
+      setTimeout(() => fw.remove(), 1500);
+    }, f * 300);
+  }
+}
+
+// ===================== 筛选 =====================
+function filterCities() {
+  const kw = document.getElementById('filterInput').value.trim();
+  if (!kw) {
+    cities = [...ALL_CITIES];
+  } else {
+    cities = ALL_CITIES.filter(c =>
+      c.city.includes(kw) || c.province.includes(kw)
+    );
+  }
+  updateCount();
+  drawWheel(currentAngle, -1);
+}
+
+function resetFilter() {
+  document.getElementById('filterInput').value = '';
+  cities = [...ALL_CITIES];
+  updateCount();
+  drawWheel(currentAngle, -1);
+}
+
+function updateCount() {
+  document.getElementById('cityCount').textContent =
+    `当前转盘共 ${cities.length} 座城市`;
+}
+
+// ===================== 键盘支持 =====================
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); spin(); }
+});
+
+// ===================== 初始化 =====================
+drawWheel(currentAngle, -1);
+updateCount();
+</script>
+</body>
+</html>
